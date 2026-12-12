@@ -44,6 +44,7 @@
           })
         };
       });
+      await loadStock();
       draw();
     } catch (e) { fail(e); }
   }
@@ -60,7 +61,7 @@
     await oldEnter();
     if (!(await SB.auth.getSession()).data.session) return;
     document.querySelector(".demo").textContent =
-      "Catégories et Produits : données réelles. Ventes, stocks, caisse, clients : encore fictifs.";
+      "Catégories, Produits et Stocks : données réelles. Ventes, caisse, clients : encore fictifs.";
     await loadCat();
   };
 
@@ -133,6 +134,64 @@
     } catch (err) { fail(err); if (created) await loadCat(); }
     busy = false;
   };
+
+  /* Stocks : historique, mouvements et inventaire */
+  async function loadStock() {
+    var m = check(await SB.from("stock_movements").select("*").order("created_at", { ascending: false }).limit(20));
+    var by = {}; S.prods.forEach(function (p) { by[p.uid] = p; });
+    S.mv = m.map(function (x) {
+      var p = by[x.product_id] || { n: "Produit archivé", u: "" };
+      return { d: new Date(x.created_at).toLocaleString("fr-FR"), p: p.n, t: x.type, q: +x.quantity, u: p.u, r: x.reason || "" };
+    });
+    var open = check(await SB.from("inventories").select("id").eq("status", "en_cours").order("created_at", { ascending: false }).limit(1));
+    if (!open.length) { S.inv = null; return; }
+    var lines = check(await SB.from("inventory_lines").select("*").eq("inventory_id", open[0].id));
+    S.invId = open[0].id;
+    S.inv = lines.filter(function (l) { return by[l.product_id]; }).map(function (l) {
+      return { lid: l.id, id: by[l.product_id].id, e: +l.expected_qty, c: l.counted_qty == null ? null : +l.counted_qty };
+    });
+  }
+
+  async function run(job) {
+    if (busy) return;
+    busy = true;
+    try { await job(); await loadCat(); } catch (e) { fail(e); }
+    busy = false;
+  }
+
+  saveM = function () {
+    var p = gp($("m_p").value), t = $("m_t").value, q = parseFloat($("m_q").value), r = $("m_r").value.trim();
+    if (!p || !q) return alert("Saisissez une quantité.");
+    if (t != "entree" && !r) return alert("Le motif est obligatoire.");
+    var unit = $("m_u").value;
+    run(async function () {
+      check(await SB.rpc("record_stock_movement", { p_product: p.uid, p_type: t, p_qty: q, p_unit: unit, p_reason: r || null }));
+      S.msg = "✅ Mouvement enregistré.";
+    });
+  };
+
+  startInv = function () {
+    run(async function () { check(await SB.rpc("start_inventory")); S.msg = ""; });
+  };
+
+  async function closeInv(lines, message) {
+    for (var l of lines)
+      check(await SB.from("inventory_lines").update({ counted_qty: l.c }).eq("id", l.lid).select("id").single());
+    check(await SB.rpc("close_inventory", { p_id: S.invId }));
+    S.tab = "mov"; S.msg = message;
+  }
+  endInv = function () {
+    if (!confirm("Valider l’inventaire et corriger le stock ?")) return;
+    var lines = S.inv.map(function (l) { return { lid: l.lid, c: l.c == null || isNaN(l.c) ? null : l.c }; });
+    run(function () { return closeInv(lines, "✅ Inventaire clôturé, stock corrigé."); });
+  };
+  cancelInv = function () {
+    if (!confirm("Abandonner cet inventaire sans corriger le stock ?")) return;
+    var lines = S.inv.map(function (l) { return { lid: l.lid, c: null }; });
+    run(function () { return closeInv(lines, "Inventaire abandonné, stock inchangé."); });
+  };
+  var oldInv = pInv;
+  pInv = function () { return oldInv().replace('onclick="S.inv=null;draw()"', 'onclick="cancelInv()"'); };
 
   out = async function () { await SB.auth.signOut(); location.hash = ""; location.reload(); };
 
