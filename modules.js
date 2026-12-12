@@ -46,6 +46,7 @@
       });
       await loadStock();
       await loadSales();
+      await loadCash();
       draw();
     } catch (e) { fail(e); }
   }
@@ -62,7 +63,7 @@
     await oldEnter();
     if (!(await SB.auth.getSession()).data.session) return;
     document.querySelector(".demo").textContent =
-      "Catégories, Produits, Stocks et Ventes : données réelles. Caisse, dépenses, clients : encore fictifs.";
+      "Produits, stocks, ventes, caisse et dépenses : données réelles. Clients, employés, rapports : pas encore.";
     await loadCat();
   };
 
@@ -241,6 +242,70 @@
   pVentes = function () {
     var h = oldVentes().replace('<option value="credit">Crédit (client)</option>', '');
     if (ME.r == "caissier") h = h.replace(/<button class="ib" style="padding:0 10px" onclick="S\.cm=\d+;draw\(\)">Annuler<\/button>/g, '');
+    return h;
+  };
+
+  /* Caisse et dépenses */
+  var BAL = {}, MOV = [], OPEN = null;
+  var KIND = { encaissement_vente: "Vente", annulation: "Annulation vente", depense: "Dépense",
+    remboursement_client: "Remboursement client", reglement_creance: "Règlement créance", depot: "Dépôt", retrait: "Retrait" };
+  function hhmm(d) { return new Date(d).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }); }
+  async function loadCash() {
+    var day = new Date(); day.setHours(0, 0, 0, 0); var from = day.toISOString(), kindOf = {};
+    Object.keys(REG).forEach(function (k) { kindOf[REG[k]] = k; });
+    var b = check(await SB.from("register_balances").select("register_id,balance"));
+    BAL = {}; b.forEach(function (x) { BAL[kindOf[x.register_id]] = +x.balance; });
+    var m = check(await SB.from("cash_movements").select("*").gte("created_at", from).order("created_at", { ascending: false }));
+    MOV = m.map(function (x) {
+      return { d: hhmm(x.created_at), r: kindOf[x.register_id], s: x.direction == "in" ? 1 : -1, a: +x.amount,
+        k: (KIND[x.kind] || x.kind) + (x.note ? " : " + x.note : "") };
+    }).filter(function (x) { return x.r; });
+    var e = check(await SB.from("expenses").select("*").gte("created_at", from).order("created_at", { ascending: false }));
+    S.ex = e.map(function (x) { return { d: hhmm(x.created_at), l: x.label, c: x.category || "", r: kindOf[x.register_id], a: +x.amount }; });
+    var c = check(await SB.from("cash_sessions").select("*").eq("register_id", REG.especes).order("opened_at", { ascending: false }).limit(5));
+    OPEN = c.find(function (x) { return x.status == "ouverte"; }) || null;
+    S.cs = OPEN ? { open: 1, t: new Date(OPEN.opened_at).toLocaleString("fr-FR") } : { open: 0, t: "" };
+    S.cl = [];
+    c.forEach(function (x) {
+      if (x.closed_at) S.cl.push({ d: new Date(x.closed_at).toLocaleString("fr-FR"), t: "clôture", e: +x.closing_expected, c: +x.closing_counted, g: +x.closing_gap, m: x.closing_note || "" });
+      S.cl.push({ d: new Date(x.opened_at).toLocaleString("fr-FR"), t: "ouverture", e: +x.opening_expected, c: +x.opening_counted, g: +x.opening_gap, m: x.opening_note || "" });
+    });
+  }
+  led = function () { return MOV; };
+  bal = function (r) { return BAL[r] || 0; };
+
+  function session(open) {
+    var raw = $("o_a").value, a = +raw, note = $("o_m").value.trim() || null;
+    if (raw === "" || !(a >= 0)) return alert("Saisissez le montant compté.");
+    run(async function () {
+      check(open ? await SB.rpc("open_cash_session", { p_register: REG.especes, p_counted: a, p_note: note })
+        : await SB.rpc("close_cash_session", { p_session: OPEN.id, p_counted: a, p_note: note }));
+      S.msg = open ? "✅ Caisse ouverte." : "✅ Caisse clôturée.";
+    });
+  }
+  openK = function () { session(true); };
+  closeK = function () { session(false); };
+
+  saveK = function () {
+    var reg = REG[$("k_r").value], sign = +$("k_t").value, a = +$("k_a").value, note = $("k_m").value.trim();
+    if (!(a > 0) || !note) return alert("Montant et motif obligatoires.");
+    run(async function () {
+      check(await SB.from("cash_movements").insert({ register_id: reg, kind: sign > 0 ? "depot" : "retrait", direction: sign > 0 ? "in" : "out", amount: a, note: note }));
+      S.msg = "✅ Opération enregistrée.";
+    });
+  };
+  saveX = function () {
+    var row = { label: $("x_l").value.trim(), category: $("x_c").value, amount: +$("x_a").value, register_id: REG[$("x_r").value] };
+    if (!row.label || !(row.amount > 0)) return alert("Libellé et montant obligatoires.");
+    run(async function () {
+      check(await SB.from("expenses").insert(row));
+      S.msg = "✅ Dépense enregistrée.";
+    });
+  };
+  var oldCaisse = pCaisse2;
+  pCaisse2 = function () {
+    var h = oldCaisse();
+    if (S.cs.open) h = h.replace(/(Caisse principale \(espèces\)<\/div><div class="v">)[^<]*/, "$1Masqué");
     return h;
   };
 
