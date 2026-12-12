@@ -45,6 +45,7 @@
         };
       });
       await loadStock();
+      await loadSales();
       draw();
     } catch (e) { fail(e); }
   }
@@ -61,7 +62,7 @@
     await oldEnter();
     if (!(await SB.auth.getSession()).data.session) return;
     document.querySelector(".demo").textContent =
-      "Catégories, Produits et Stocks : données réelles. Ventes, caisse, clients : encore fictifs.";
+      "Catégories, Produits, Stocks et Ventes : données réelles. Caisse, dépenses, clients : encore fictifs.";
     await loadCat();
   };
 
@@ -192,6 +193,56 @@
   };
   var oldInv = pInv;
   pInv = function () { return oldInv().replace('onclick="S.inv=null;draw()"', 'onclick="cancelInv()"'); };
+
+  /* Ventes : comptant (espèces et Mobile Money) */
+  var REG = {};
+  async function loadSales() {
+    var day = new Date(); day.setHours(0, 0, 0, 0);
+    var reg = check(await SB.from("cash_registers").select("id,kind").eq("active", true));
+    reg.forEach(function (x) { REG[x.kind] = x.id; });
+    var v = check(await SB.from("sales").select("*").gte("created_at", day.toISOString()).order("created_at"));
+    var ids = v.map(function (x) { return x.id; }), it = [], pay = [];
+    if (ids.length) {
+      it = check(await SB.from("sale_items").select("sale_id,product_id,quantity").in("sale_id", ids));
+      pay = check(await SB.from("payments").select("sale_id,method").in("sale_id", ids));
+    }
+    var by = {}; S.prods.forEach(function (p) { by[p.uid] = p; });
+    S.sl = v.map(function (x, i) {
+      var m = pay.find(function (y) { return y.sale_id == x.id; });
+      return {
+        sid: x.id, n: i + 1, d: new Date(x.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }),
+        t: +x.total_amount, cr: +x.credit_amount, pm: m ? m.method : "credit", cu: "",
+        st: x.status == "validee" ? "validée" : "annulée", why: x.cancel_reason || "",
+        it: it.filter(function (y) { return y.sale_id == x.id && by[y.product_id]; })
+          .map(function (y) { return { id: by[y.product_id].id, b: +y.quantity }; })
+      };
+    }).reverse();
+  }
+
+  valV = function () {
+    if (!S.cart.length) return alert("Panier vide.");
+    if (S.pm == "credit") return alert("Le crédit sera activé avec le module Clients.");
+    var total = cartT(), method = S.pm;
+    var items = S.cart.map(function (l) { return { product_id: gp(l.id).uid, qty: l.q, unit: l.u }; });
+    run(async function () {
+      check(await SB.rpc("create_sale", { p_items: items, p_payments: [{ register_id: REG[method], method: method, amount: total }] }));
+      S.cart = []; S.msg = "✅ Vente enregistrée : " + f(total) + ".";
+    });
+  };
+  annV = function (n) {
+    var why = $("cm_r").value.trim(), sale = S.sl.find(function (x) { return x.n == n; });
+    if (!why) return alert("Un motif d’annulation est obligatoire.");
+    run(async function () {
+      check(await SB.from("sales").update({ status: "annulee", cancel_reason: why }).eq("id", sale.sid).select("id").single());
+      S.cm = null; S.msg = "✅ Vente annulée, stock rétabli.";
+    });
+  };
+  var oldVentes = pVentes;
+  pVentes = function () {
+    var h = oldVentes().replace('<option value="credit">Crédit (client)</option>', '');
+    if (ME.r == "caissier") h = h.replace(/<button class="ib" style="padding:0 10px" onclick="S\.cm=\d+;draw\(\)">Annuler<\/button>/g, '');
+    return h;
+  };
 
   out = async function () { await SB.auth.signOut(); location.hash = ""; location.reload(); };
 
