@@ -126,7 +126,7 @@ var ALLOW={caissier:["dash","ventes","clients"],gerant:["dash","ventes","produit
 function ok(m){return ME.r=="proprietaire"||(ALLOW[ME.r]||[]).indexOf(m[0])>=0}
 function aerr(t){document.getElementById("a_x").textContent=t||""}
 function fr(e){var m=(e&&e.message)||String(e);if(/Invalid login/i.test(m))return"E-mail ou mot de passe incorrect.";if(/already registered/i.test(m))return"Cet e-mail est déjà utilisé.";if(/Email not confirmed/i.test(m))return"E-mail non confirmé : ouvrez le message reçu, puis reconnectez-vous.";if(/rate limit/i.test(m))return"Trop de tentatives : patientez quelques minutes.";if(/Failed to fetch|NetworkError/i.test(m))return"Connexion impossible : vérifiez votre réseau.";return m}
-async function profile(uid){return await SB.from("profiles").select("full_name,role,active,businesses(name,city)").eq("user_id",uid).maybeSingle()}
+async function profile(uid){var r=await SB.rpc("my_profile");if(r.error)return{data:null,error:r.error};var d=r.data;return{data:d&&d.full_name?{full_name:d.full_name,role:d.role,active:d.active,businesses:{name:d.business_name,city:d.city}}:null,error:null}}
 async function submitAuth(){
  var em=document.getElementById("a_e").value.trim(),pw=document.getElementById("a_p").value,b=document.getElementById("go");aerr("");
  if(!em||!pw)return aerr("E-mail et mot de passe obligatoires.");
@@ -141,6 +141,7 @@ async function submitAuth(){
    if(r.error)throw r.error;
    if(!r.data.session)throw new Error("Compte créé. Confirmez votre e-mail, puis connectez-vous.");
    var pr=await profile(r.data.session.user.id);
+   if(pr.error)throw pr.error;
    if(!pr.data){var q=await SB.rpc("register_business",{p_name:nm,p_city:ct,p_full_name:fn});if(q.error)throw q.error}
   }else{r=await SB.auth.signInWithPassword({email:em,password:pw});if(r.error)throw r.error}
   await enter();
@@ -149,7 +150,7 @@ async function submitAuth(){
 async function enter(){
  var u=(await SB.auth.getUser()).data.user;if(!u)return;
  var p=await profile(u.id);
- if(p.error||!p.data){await SB.auth.signOut();return aerr("Aucun établissement n’est rattaché à ce compte. Utilisez l’onglet Inscription.")}
+ if(p.error||!p.data){await SB.auth.signOut();return aerr(p.error?"Erreur : "+fr(p.error):"Aucun établissement n’est rattaché à ce compte. Utilisez l’onglet Inscription.")}
  if(!p.data.active){await SB.auth.signOut();return aerr("Ce compte est désactivé.")}
  var bz=p.data.businesses||{};ME={n:p.data.full_name,r:p.data.role,b:bz.name||"",c:bz.city||""};
  S.set.n=ME.b;S.set.v=ME.c;
