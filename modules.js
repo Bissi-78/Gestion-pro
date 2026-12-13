@@ -361,6 +361,7 @@
   saveF = function () {
     var c = S.cu[$("f_c2").value], a = +$("f_a2").value, why = $("f_m2").value.trim(), reg = REG[$("f_r2").value];
     if (!c || !(a > 0) || !why) return alert("Client, montant et motif obligatoires.");
+    if (!confirm("Vous allez RENDRE " + f(a) + " à " + c.n + " : cet argent sort de la caisse et sa dette ne change pas. Si le client vous paie, touchez Annuler et utilisez « Règlement d’une créance ». Continuer ?")) return;
     run(async function () {
       check(await SB.from("refunds").insert({ customer_id: c.id, amount: a, reason: why, register_id: reg }));
       S.msg = "✅ Remboursement enregistré.";
