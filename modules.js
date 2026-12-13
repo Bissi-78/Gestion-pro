@@ -47,6 +47,7 @@
       await loadStock();
       await loadSales();
       await loadCash();
+      await loadClients();
       draw();
     } catch (e) { fail(e); }
   }
@@ -63,7 +64,7 @@
     await oldEnter();
     if (!(await SB.auth.getSession()).data.session) return;
     document.querySelector(".demo").textContent =
-      "Produits, stocks, ventes, caisse et dépenses : données réelles. Clients, employés, rapports : pas encore.";
+      "Produits, stocks, ventes, caisse, dépenses et clients : données réelles. Employés, rapports : pas encore.";
     await loadCat();
   };
 
@@ -211,7 +212,7 @@
     S.sl = v.map(function (x, i) {
       var m = pay.find(function (y) { return y.sale_id == x.id; });
       return {
-        sid: x.id, n: i + 1, d: new Date(x.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }),
+        sid: x.id, cid: x.customer_id, n: i + 1, d: new Date(x.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }),
         t: +x.total_amount, cr: +x.credit_amount, pm: m ? m.method : "credit", cu: "",
         st: x.status == "validee" ? "validée" : "annulée", why: x.cancel_reason || "",
         it: it.filter(function (y) { return y.sale_id == x.id && by[y.product_id]; })
@@ -222,12 +223,14 @@
 
   valV = function () {
     if (!S.cart.length) return alert("Panier vide.");
-    if (S.pm == "credit") return alert("Le crédit sera activé avec le module Clients.");
+    var cli = S.pm == "credit" ? S.cu[S.cust] : null;
+    if (S.pm == "credit" && !cli) return alert("Choisissez un client pour une vente à crédit.");
     var total = cartT(), method = S.pm;
     var items = S.cart.map(function (l) { return { product_id: gp(l.id).uid, qty: l.q, unit: l.u }; });
     run(async function () {
-      check(await SB.rpc("create_sale", { p_items: items, p_payments: [{ register_id: REG[method], method: method, amount: total }] }));
-      S.cart = []; S.msg = "✅ Vente enregistrée : " + f(total) + ".";
+      check(await SB.rpc("create_sale", cli ? { p_items: items, p_payments: [], p_customer: cli.id }
+        : { p_items: items, p_payments: [{ register_id: REG[method], method: method, amount: total }] }));
+      S.cart = []; S.msg = "✅ Vente enregistrée : " + f(total) + (cli ? " (à crédit)." : ".");
     });
   };
   annV = function (n) {
@@ -240,7 +243,7 @@
   };
   var oldVentes = pVentes;
   pVentes = function () {
-    var h = oldVentes().replace('<option value="credit">Crédit (client)</option>', '');
+    var h = oldVentes();
     if (ME.r == "caissier") h = h.replace(/<button class="ib" style="padding:0 10px" onclick="S\.cm=\d+;draw\(\)">Annuler<\/button>/g, '');
     return h;
   };
@@ -307,6 +310,61 @@
     var h = oldCaisse();
     if (S.cs.open) h = h.replace(/(Caisse principale \(espèces\)<\/div><div class="v">)[^<]*/, "$1Masqué");
     return h;
+  };
+
+  /* Clients, crédit, règlements et remboursements */
+  var OPS = [];
+  async function loadClients() {
+    var c = check(await SB.from("customers").select("id,full_name,credit_limit").eq("active", true).order("full_name"));
+    var b = check(await SB.rpc("gp_customer_balances")), due = {}, names = {};
+    b.forEach(function (x) { due[x.customer_id] = +x.balance_due; });
+    S.cu = c.map(function (x) { names[x.id] = x.full_name; return { id: x.id, n: x.full_name, lim: +x.credit_limit, bal: due[x.id] || 0 }; });
+    S.sl.forEach(function (x) { x.cu = names[x.cid] || ""; });
+    S.cust = "";
+    function last(t) { return SB.from(t).select("*").not("customer_id", "is", null).order("created_at", { ascending: false }).limit(100); }
+    var v = check(await last("sales")), r = check(await last("payments")), rf = check(await last("refunds"));
+    OPS = [];
+    v.forEach(function (x) { if (+x.credit_amount > 0) OPS.push({ u: x.customer_id, at: x.created_at,
+      k: "Vente à crédit" + (x.status == "validee" ? "" : " (annulée)"), a: "+" + nf(x.credit_amount), c: "dn" }); });
+    r.forEach(function (x) { if (x.kind == "reglement_creance") OPS.push({ u: x.customer_id, at: x.created_at, k: "Règlement", a: "−" + nf(x.amount), c: "up" }); });
+    rf.forEach(function (x) { OPS.push({ u: x.customer_id, at: x.created_at, k: "Remboursement : " + x.reason, a: nf(x.amount), c: "" }); });
+    OPS.sort(function (p, q) { return p.at < q.at ? 1 : -1; });
+  }
+  pCli2 = function () {
+    var h = pCli(), c = S.cu[S.hc];
+    if (ME.r == "caissier") h = h.replace(/<div class="card" style="margin-bottom:12px"><h2>Remboursement à un client<\/h2>[\s\S]*?Enregistrer le remboursement<\/button><\/div>/, "");
+    h += '<div class="card" style="margin-top:12px"><h2>Historique d’un client</h2><select onchange="S.hc=this.value;draw()"><option value="">— Choisir un client —</option>'
+      + S.cu.map(function (x, i) { return '<option value="' + i + '"' + (S.hc !== "" && S.hc == i ? ' selected' : '') + '>' + esc(x.n) + '</option>'; }).join("") + '</select>';
+    if (c) h += '<div class="row"><b>Reste dû</b><b>' + f(c.bal) + '</b></div><div class="tw"><table><tr><th>Date</th><th>Opération</th><th>Montant</th></tr>'
+      + OPS.filter(function (o) { return o.u == c.id; }).map(function (o) {
+        return '<tr><td>' + new Date(o.at).toLocaleDateString("fr-FR") + '</td><td>' + esc(o.k) + '</td><td><b class="' + o.c + '">' + o.a + '</b></td></tr>';
+      }).join("") + '</table></div>';
+    return h + '</div>';
+  };
+  saveC = function () {
+    var name = $("n_n").value.trim(), lim = +$("n_l").value || 0;
+    if (!name) return alert("Le nom est obligatoire.");
+    run(async function () {
+      check(await SB.from("customers").insert({ full_name: name, credit_limit: lim }));
+      S.msg = "✅ Client ajouté.";
+    });
+  };
+  saveR = function () {
+    var c = S.cu[$("r_c").value], a = +$("r_a").value, m = $("r_r").value;
+    if (!c || !(a > 0)) return alert("Choisissez un client et saisissez le montant.");
+    if (a > c.bal) return alert("Le règlement dépasse la dette (" + f(c.bal) + ").");
+    run(async function () {
+      check(await SB.from("payments").insert({ kind: "reglement_creance", method: m, register_id: REG[m], customer_id: c.id, amount: a }));
+      S.msg = "✅ Règlement encaissé.";
+    });
+  };
+  saveF = function () {
+    var c = S.cu[$("f_c2").value], a = +$("f_a2").value, why = $("f_m2").value.trim(), reg = REG[$("f_r2").value];
+    if (!c || !(a > 0) || !why) return alert("Client, montant et motif obligatoires.");
+    run(async function () {
+      check(await SB.from("refunds").insert({ customer_id: c.id, amount: a, reason: why, register_id: reg }));
+      S.msg = "✅ Remboursement enregistré.";
+    });
   };
 
   out = async function () { await SB.auth.signOut(); location.hash = ""; location.reload(); };
