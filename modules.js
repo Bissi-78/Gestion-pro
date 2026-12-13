@@ -48,6 +48,7 @@
       await loadSales();
       await loadCash();
       await loadClients();
+      await loadTeam();
       REP = {};
       draw();
     } catch (e) { fail(e); }
@@ -58,6 +59,7 @@
   enter = async function () {
     var user = (await SB.auth.getUser()).data.user; if (!user) return;
     var p = await profile(user.id), m = user.user_metadata || {};
+    if (!p.error && !p.data && (await SB.rpc("gp_join")).data === true) p = await profile(user.id);
     if (!p.error && !p.data && m.p_name) {
       var q = await SB.rpc("register_business", { p_name: m.p_name, p_city: m.p_city, p_full_name: m.p_full_name });
       if (q.error && !/déjà rattaché/.test(q.error.message)) return aerr(fr(q.error));
@@ -65,7 +67,7 @@
     await oldEnter();
     if (!(await SB.auth.getSession()).data.session) return;
     document.querySelector(".demo").textContent =
-      "Données réelles, sauf la page Employés (pas encore branchée).";
+      "Version en test : les saisies sont enregistrées pour de bon.";
     await loadCat();
   };
 
@@ -73,8 +75,8 @@
     var em = $("a_e").value.trim(), pw = $("a_p").value, b = $("go"); aerr("");
     if (!em || !pw) return aerr("E-mail et mot de passe obligatoires.");
     var d = { p_name: $("r_b").value.trim(), p_full_name: $("r_f").value.trim(), p_city: $("r_c").value.trim() };
-    if (MODE && (pw.length < 6 || !d.p_name || !d.p_full_name))
-      return aerr("Établissement, nom complet et mot de passe (6 caractères) obligatoires.");
+    if (MODE && (pw.length < 6 || !d.p_full_name))
+      return aerr("Nom complet et mot de passe (6 caractères) obligatoires.");
     b.disabled = true;
     try {
       var r = await SB.auth.signInWithPassword({ email: em, password: pw });
@@ -89,7 +91,7 @@
         }
       } else if (MODE) {
         var p = await profile(r.data.user.id);
-        if (!p.error && !p.data) check(await SB.rpc("register_business", d));
+        if (!p.error && !p.data && check(await SB.rpc("gp_join")) !== true && d.p_name) check(await SB.rpc("register_business", d));
       }
       await enter();
     } catch (e) { aerr(fr(e)); }
@@ -403,6 +405,47 @@
   dash2 = function () {
     var h = oldDash();
     return ME.r == "caissier" ? h.replace(/<div class="kpis">[\s\S]*?<div class="grid">/, '<div class="grid">') : h;
+  };
+
+  /* Employés et paramètres */
+  var BIZ = null;
+  async function loadTeam() {
+    var b = check(await SB.from("businesses").select("id,name,city,allow_negative_stock").single());
+    BIZ = b.id; S.set = { n: b.name, v: b.city || "", neg: b.allow_negative_stock };
+    S.em = [];
+    if (ME.r != "proprietaire") return;
+    var e = check(await SB.from("employees").select("*").order("full_name"));
+    S.em = e.map(function (x) {
+      return { id: x.id, n: x.full_name, r: (x.job_title || "Caissier") + (x.user_id ? "" : " · pas encore inscrit"),
+        t: [x.phone, x.email].filter(Boolean).join(" · "), a: x.active ? 1 : 0 };
+    });
+  }
+  var oldEmp = pEmp;
+  pEmp = function () {
+    return oldEmp().replace('<label>Rôle</label>', '<label>E-mail (il servira à sa connexion)</label><input id="e_m" type="email"><label>Rôle</label>');
+  };
+  saveE = function () {
+    var row = { full_name: $("e_n").value.trim(), email: $("e_m").value.trim().toLowerCase(), job_title: $("e_r").value, phone: $("e_t").value.trim() || null };
+    if (!row.full_name || !row.email) return alert("Nom et e-mail obligatoires.");
+    run(async function () {
+      check(await SB.from("employees").insert(row));
+      S.msg = "✅ Employé ajouté. Il doit maintenant s’inscrire avec cet e-mail, sans remplir le nom de l’établissement.";
+    });
+  };
+  togE = function (i) {
+    var e = S.em[i];
+    run(async function () {
+      check(await SB.from("employees").update({ active: !e.a }).eq("id", e.id).select("id").single());
+      S.msg = "✅ Accès " + (e.a ? "désactivé." : "réactivé.");
+    });
+  };
+  savePar = function () {
+    var row = { name: $("p_n").value.trim(), city: $("p_v").value.trim(), allow_negative_stock: $("p_g").checked };
+    if (!row.name) return alert("Le nom est obligatoire.");
+    run(async function () {
+      check(await SB.from("businesses").update(row).eq("id", BIZ).select("id").single());
+      ME.b = row.name; ME.c = row.city; build(); S.msg = "✅ Paramètres enregistrés.";
+    });
   };
 
   out = async function () { await SB.auth.signOut(); location.hash = ""; location.reload(); };
