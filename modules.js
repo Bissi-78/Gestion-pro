@@ -453,3 +453,13 @@
   /* Si une session était déjà ouverte avant le chargement de ce fichier */
   SB.auth.getSession().then(function (r) { if (r.data.session) enter(); });
 })();
+/* Caissier : accès à la caisse, ouverture et clôture seulement */
+ALLOW.caissier = ["dash","ventes","caisse","clients"];
+(function () {
+  var avant = pCaisse2;
+  pCaisse2 = function () {
+    var h = avant();
+    if (ME.r == "caissier") h = h.replace(/<div class="card"[^>]*><h2>Sessions de caisse[\s\S]*$/, "");
+    return h;
+  };
+})();
