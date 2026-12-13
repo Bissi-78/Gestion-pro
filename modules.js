@@ -48,6 +48,7 @@
       await loadSales();
       await loadCash();
       await loadClients();
+      REP = {};
       draw();
     } catch (e) { fail(e); }
   }
@@ -64,7 +65,7 @@
     await oldEnter();
     if (!(await SB.auth.getSession()).data.session) return;
     document.querySelector(".demo").textContent =
-      "Produits, stocks, ventes, caisse, dépenses et clients : données réelles. Employés, rapports : pas encore.";
+      "Données réelles, sauf la page Employés (pas encore branchée).";
     await loadCat();
   };
 
@@ -366,6 +367,42 @@
       check(await SB.from("refunds").insert({ customer_id: c.id, amount: a, reason: why, register_id: reg }));
       S.msg = "✅ Remboursement enregistré.";
     });
+  };
+
+  /* Rapports : calculés par Supabase (financial_report) */
+  var REP = {};
+  async function loadReport(key) {
+    var from = new Date(); from.setHours(0, 0, 0, 0);
+    var to = new Date(from); to.setDate(to.getDate() + 1);
+    from.setDate(from.getDate() - { j: 0, s: 6, m: 29 }[key]);
+    var r = await SB.rpc("financial_report", { p_from: from.toISOString(), p_to: to.toISOString() });
+    REP[key] = r.error ? { error: fr(r.error) } : r.data;
+    if (cur == "rapports") draw();
+  }
+  pRap3 = function () {
+    if (ME.adv === false && S.rp != "j") { S.rp = "j"; S.msg = "🔒 Les rapports sur 7 et 30 jours sont réservés aux formules Business et Premium."; }
+    var k = S.rp, d = REP[k];
+    var h = msg() + '<div class="tabs">' + [["j", "Jour"], ["s", "7 jours"], ["m", "30 jours"]].map(function (t) {
+      return '<button class="' + (k == t[0] ? "on" : "") + '" onclick="S.rp=\'' + t[0] + '\';S.msg=\'\';draw()">' + t[1] + '</button>';
+    }).join("") + '</div>';
+    if (!d) { REP[k] = { wait: 1 }; loadReport(k); }
+    if (!d || d.wait) return h + '<div class="card">Chargement…</div>';
+    if (d.error) return h + '<div class="card">⚠ ' + esc(d.error) + '</div>';
+    function row(l, v) { return '<div class="row"><span>' + l + '</span><b>' + v + '</b></div>'; }
+    return h + '<div class="kpis">' + kc("Chiffre d’affaires", +d.chiffre_affaires) + kc("Encaissé sur ventes", +d.encaisse)
+      + kc("Vendu à crédit", +d.vendu_a_credit) + kc("Marge brute", +d.marge_brute) + kc("Dépenses", +d.depenses)
+      + kc("Résultat", +d.resultat, d.resultat < 0 ? "dn" : "up") + '</div><div class="card" style="margin-top:12px"><h2>Situation</h2>'
+      + row("Trésorerie totale", f(+d.tresorerie)) + row("Créances clients", f(+d.creances_clients))
+      + row("Valeur du stock (prix d’achat)", f(+d.valeur_stock)) + row("Règlements de créances", f(+d.reglements_creances))
+      + row("Remboursements clients", f(+d.remboursements)) + row("Ventes annulées", d.ventes_annulees + " (" + f(+d.montant_annule) + ")")
+      + '</div><div class="card" style="margin-top:12px"><h2>Quantités vendues</h2>'
+      + (d.top_produits.length ? d.top_produits.map(function (p) { return row(esc(p.name), nf(p.quantite) + " " + esc(p.unit)); }).join("") : "Aucune vente.")
+      + '</div>';
+  };
+  var oldDash = dash2;
+  dash2 = function () {
+    var h = oldDash();
+    return ME.r == "caissier" ? h.replace(/<div class="kpis">[\s\S]*?<div class="grid">/, '<div class="grid">') : h;
   };
 
   out = async function () { await SB.auth.signOut(); location.hash = ""; location.reload(); };
