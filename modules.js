@@ -331,7 +331,7 @@
     OPS.sort(function (p, q) { return p.at < q.at ? 1 : -1; });
   }
   pCli2 = function () {
-    var h = pCli(), c = S.cu[S.hc];
+    var h = pCli().replace('id="r_c"', 'id="reg_cli"'), c = S.cu[S.hc];
     if (ME.r == "caissier") h = h.replace(/<div class="card" style="margin-bottom:12px"><h2>Remboursement à un client<\/h2>[\s\S]*?Enregistrer le remboursement<\/button><\/div>/, "");
     h += '<div class="card" style="margin-top:12px"><h2>Historique d’un client</h2><select onchange="S.hc=this.value;draw()"><option value="">— Choisir un client —</option>'
       + S.cu.map(function (x, i) { return '<option value="' + i + '"' + (S.hc !== "" && S.hc == i ? ' selected' : '') + '>' + esc(x.n) + '</option>'; }).join("") + '</select>';
@@ -350,7 +350,7 @@
     });
   };
   saveR = function () {
-    var c = S.cu[$("r_c").value], a = +$("r_a").value, m = $("r_r").value;
+    var c = S.cu[$("reg_cli").value], a = +$("r_a").value, m = $("r_r").value;
     if (!c || !(a > 0)) return alert("Choisissez un client et saisissez le montant.");
     if (a > c.bal) return alert("Le règlement dépasse la dette (" + f(c.bal) + ").");
     run(async function () {
