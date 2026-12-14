@@ -538,6 +538,7 @@ ALLOW.caissier = ["dash","ventes","caisse","clients"];
       "Encaissé sur ventes : " + f(+d.encaisse),
       "Vendu à crédit : " + f(+d.vendu_a_credit),
       "Règlements de créances : " + f(+d.reglements_creances),
+      "Achats de marchandises : " + f(+d.achats),
       "Dépenses : " + f(+d.depenses),
       "Trésorerie : " + f(+d.tresorerie),
       "Créances clients : " + f(+d.creances_clients)
