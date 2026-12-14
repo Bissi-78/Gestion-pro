@@ -489,3 +489,37 @@ ALLOW.caissier = ["dash","ventes","caisse","clients"];
     return m + carte + avant().replace(m, "");
   };
 })();
+/* Clients : numéro WhatsApp */
+(function () {
+  var TEL = null, charge = false;
+  async function lire() {
+    charge = true;
+    var r = await SB.from("customers").select("id,phone");
+    charge = false;
+    if (r.error) return alert(fr(r.error));
+    TEL = {};
+    r.data.forEach(function (x) { TEL[x.id] = x.phone || ""; });
+    if (cur == "clients") draw();
+  }
+  saveTel = async function () {
+    var c = S.cu[$("tel_c").value], n = $("tel_n").value.replace(/\D/g, "").replace(/^00/, "");
+    if (n.length == 9 && n[0] == "6") n = "237" + n;
+    if (!c || n.length < 10) return alert("Choisissez un client et saisissez un numéro complet.");
+    var r = await SB.from("customers").update({ phone: n }).eq("id", c.id).select("id").single();
+    if (r.error) return alert("Numéro non enregistré : " + r.error.message);
+    TEL = TEL || {}; TEL[c.id] = n; S.msg = "✅ Numéro enregistré."; draw();
+  };
+  var avant = pCli2;
+  pCli2 = function () {
+    if (!TEL && !charge) lire();
+    var dus = S.cu.filter(function (c) { return c.bal > 0; }), k = 0;
+    var h = avant().replace(/https:\/\/wa\.me\/\?text=/g, function () {
+      var c = dus[k++];
+      return "https://wa.me/" + ((TEL && c && TEL[c.id]) || "") + "?text=";
+    });
+    if (ME.r == "caissier") return h;
+    return h + '<div class="card" style="margin-top:12px"><h2>Numéro WhatsApp d’un client</h2><select id="tel_c">'
+      + S.cu.map(function (c, i) { return '<option value="' + i + '">' + esc(c.n) + (TEL && TEL[c.id] ? ' · ' + esc(TEL[c.id]) : '') + '</option>'; }).join("")
+      + '</select><label>Numéro</label><input id="tel_n" type="tel" placeholder="6XX XX XX XX"><button class="btn" onclick="saveTel()">Enregistrer le numéro</button></div>';
+  };
+})();
