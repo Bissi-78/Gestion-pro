@@ -463,3 +463,16 @@ ALLOW.caissier = ["dash","ventes","caisse","clients"];
     return h;
   };
 })();  
+/* Ventes : stock du casier affiché en casiers */
+(function () {
+  var avant = pVentes;
+  pVentes = function () {
+    return avant().replace(/(<button class="nav" data-u="([^"]*)"[^>]*addL\((\d+),[\s\S]*?<small style="color:var\(--muted\)">)stock [^<]*/g,
+      function (tout, debut, u, id) {
+        var p = gp(+id), c = p && p.cv.find(function (x) { return x.n == u; });
+        if (!c || c.f <= 1 || p.q < 0) return tout;
+        var n = Math.floor(p.q / c.f), r = +(p.q - n * c.f).toFixed(3);
+        return debut + "stock " + n + " " + u + (r ? " + " + nf(r) + " " + esc(p.u) : "");
+      });
+  };
+})();
