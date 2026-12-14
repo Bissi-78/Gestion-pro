@@ -476,3 +476,16 @@ ALLOW.caissier = ["dash","ventes","caisse","clients"];
       });
   };
 })();
+/* Clients : relances WhatsApp */
+(function () {
+  var avant = pCli2;
+  pCli2 = function () {
+    var dus = S.cu.filter(function (c) { return c.bal > 0; });
+    var carte = '<div class="card" style="margin-bottom:12px"><h2>Relances WhatsApp</h2>' + (dus.length ? dus.map(function (c) {
+      var t = "Bonjour " + c.n + ", sauf erreur de notre part, il reste " + f(c.bal) + " à régler à " + ME.b + ". Merci de passer quand vous le pourrez.";
+      return '<div class="row"><span><b>' + esc(c.n) + '</b><br>' + f(c.bal) + '</span><a class="tag t-ok" style="padding:12px 16px;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(t) + '">Relancer</a></div>';
+    }).join("") : "Aucune dette à relancer.") + '</div>';
+    var m = msg();
+    return m + carte + avant().replace(m, "");
+  };
+})();
