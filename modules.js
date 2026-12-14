@@ -523,3 +523,32 @@ ALLOW.caissier = ["dash","ventes","caisse","clients"];
       + '</select><label>Numéro</label><input id="tel_n" type="tel" placeholder="6XX XX XX XX"><button class="btn" onclick="saveTel()">Enregistrer le numéro</button></div>';
   };
 })();
+/* Rapports : résumé du jour sur WhatsApp */
+(function () {
+  var lien = "";
+  preparerResume = async function () {
+    var de = new Date(); de.setHours(0, 0, 0, 0);
+    var a = new Date(de); a.setDate(a.getDate() + 1);
+    var r = await SB.rpc("financial_report", { p_from: de.toISOString(), p_to: a.toISOString() });
+    if (r.error) return alert(fr(r.error));
+    var d = r.data, m = new Date();
+    var t = [
+      ME.b + " : résumé du " + m.toLocaleDateString("fr-FR") + " à " + m.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }),
+      "Chiffre d’affaires : " + f(+d.chiffre_affaires),
+      "Encaissé sur ventes : " + f(+d.encaisse),
+      "Vendu à crédit : " + f(+d.vendu_a_credit),
+      "Règlements de créances : " + f(+d.reglements_creances),
+      "Dépenses : " + f(+d.depenses),
+      "Trésorerie : " + f(+d.tresorerie),
+      "Créances clients : " + f(+d.creances_clients)
+    ].join("\n");
+    lien = "https://wa.me/?text=" + encodeURIComponent(t);
+    draw();
+  };
+  var avant = pRap3;
+  pRap3 = function () {
+    return '<div class="card" style="margin-bottom:12px"><h2>Résumé du jour</h2><button class="btn" onclick="preparerResume()">Préparer le résumé</button>'
+      + (lien ? '<a class="btn" style="display:block;text-align:center;text-decoration:none" target="_blank" rel="noopener" href="' + lien + '">Envoyer sur WhatsApp</a>' : '')
+      + '</div>' + avant();
+  };
+})();
