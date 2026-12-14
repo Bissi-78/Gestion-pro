@@ -462,4 +462,4 @@ ALLOW.caissier = ["dash","ventes","caisse","clients"];
     if (ME.r == "caissier") h = h.replace(/<div class="card"[^>]*><h2>Sessions de caisse[\s\S]*$/, "");
     return h;
   };
-})();
+})();  
