@@ -553,3 +553,32 @@ ALLOW.caissier = ["dash","ventes","caisse","clients"];
       + '</div>' + avant();
   };
 })();
+/* Stock : achat payé depuis la caisse */
+(function () {
+  var enCours = false;
+  var rendu = render;
+  render = function (k) {
+    var h = rendu(k);
+    if (k != "stocks") return h;
+    var bloc = '<label><input type="checkbox" id="m_cash" style="width:auto"> Payé depuis la caisse (espèces)</label>'
+      + '<label>Montant total payé (si payé par la caisse)</label><input id="m_total" type="number" inputmode="numeric">';
+    return h.replace(/<button[^>]*onclick="saveM\(\)"/, function (b) { return bloc + b; });
+  };
+  var ancien = saveM;
+  saveM = async function () {
+    var box = $("m_cash");
+    if (!box || !box.checked) return ancien();
+    if (enCours) return;
+    var p = gp($("m_p").value), q = parseFloat($("m_q").value), total = +$("m_total").value, u = $("m_u").value;
+    if ($("m_t").value != "entree") return alert("Un achat doit être une entrée en stock.");
+    if (!p || !(q > 0) || !(total > 0)) return alert("Saisissez la quantité et le montant payé.");
+    if (!confirm("Achat de " + q + " " + u + " payé " + f(total) + " depuis la caisse ?")) return;
+    enCours = true;
+    var c = await SB.from("cash_registers").select("id").eq("kind", "especes").eq("active", true).limit(1).single();
+    var r = c.error ? c : await SB.rpc("buy_stock", {
+      p_product: p.uid, p_qty: q, p_total: total, p_register: c.data.id, p_unit: u });
+    if (r.error) { enCours = false; return alert(fr(r.error)); }
+    alert("✅ Achat enregistré.");
+    location.reload();
+  };
+})();
