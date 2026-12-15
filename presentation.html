@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a1020">
+<title>GESTION PRO : caisse, stock et crédits clients pour bars et commerces</title>
+<meta name="description" content="GESTION PRO suit vos ventes, votre stock, vos crédits clients et votre caisse depuis le téléphone. Pour les bars, snacks, restaurants et boutiques. Paiement par MTN Mobile Money ou Orange Money.">
+<meta property="og:title" content="GESTION PRO : votre caisse tombe juste, chaque soir">
+<meta property="og:description" content="Ventes, stock, crédits clients et caisse depuis le téléphone, pour les bars, snacks et boutiques.">
+<meta property="og:type" content="website">
+<style>
+:root{
+  --bg:#0a1020; --card:#121b36; --line:#243057; --text:#e9edf7; --muted:#9aa6c4;
+  --gold:#c9a227; --gold-ink:#1a1405; --ok:#2fb67c; --paper:#eef1f8; --paper-ink:#141c33;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);
+  font-family:Roboto,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:17px;line-height:1.55;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.wrap{max-width:960px;margin:0 auto;padding:0 20px}
+h1,h2,h3{line-height:1.12;margin:0}
+h1{font-size:clamp(32px,8.4vw,52px);font-weight:800;letter-spacing:-.015em}
+h2{font-size:clamp(24px,6vw,32px);font-weight:800;letter-spacing:-.01em;margin-bottom:8px}
+h3{font-size:18px;font-weight:700}
+p{margin:0 0 14px}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 0}
+.brand{font-weight:800;font-size:19px;color:var(--gold);text-decoration:none;letter-spacing:.01em}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:12px 22px;border-radius:12px;
+  border:1px solid var(--line);color:var(--text);text-decoration:none;font-weight:700;background:transparent}
+.btn.gold{background:var(--gold);border-color:var(--gold);color:var(--gold-ink)}
+.btn.small{min-height:40px;padding:8px 16px;font-size:15px}
+
+.hero{display:grid;gap:32px;padding:28px 0 48px}
+.hero p.lead{color:var(--muted);font-size:19px;max-width:34em;margin-top:16px}
+.cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+
+.ticket{background:var(--paper);color:var(--paper-ink);border-radius:6px 6px 0 0;padding:20px 20px 26px;
+  font-family:"Courier New",ui-monospace,monospace;font-size:15px;max-width:380px;width:100%;
+  position:relative;box-shadow:0 0 0 1px rgba(255,255,255,.06)}
+.ticket::after{content:"";position:absolute;left:0;right:0;bottom:-10px;height:10px;
+  background:linear-gradient(-45deg,transparent 7px,var(--paper) 0) 0 0/14px 10px,
+             linear-gradient(45deg,transparent 7px,var(--paper) 0) 0 0/14px 10px}
+.ticket .t{font-weight:700;text-align:center;font-size:16px}
+.ticket .ex{text-align:center;font-size:13px;opacity:.65;margin-bottom:10px}
+.ticket .l{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
+.ticket .sep{border-top:2px dashed #9aa3bd;margin:8px 0}
+.ticket .tot{font-weight:700}
+.ticket .gap{display:flex;justify-content:space-between;font-weight:700;color:#0d7a4f;font-size:17px}
+
+section{padding:40px 0;border-top:1px solid var(--line)}
+.intro{color:var(--muted);max-width:36em}
+
+.gains{list-style:none;margin:20px 0 0;padding:0;display:grid;gap:0}
+.gains li{padding:16px 0 16px 18px;border-left:3px solid var(--gold);margin-bottom:6px}
+.gains li p{margin:4px 0 0;color:var(--muted)}
+
+.plans{display:grid;gap:14px;margin-top:22px}
+.plan{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.plan .price{font-size:30px;font-weight:800;margin:6px 0 2px}
+.plan .price span{font-size:15px;font-weight:400;color:var(--muted)}
+.plan ul{margin:12px 0 18px;padding:0;list-style:none}
+.plan li{padding:6px 0;border-top:1px solid var(--line)}
+.plan .btn{width:100%}
+.note{color:var(--muted);font-size:15px;margin-top:16px}
+
+.steps{margin:20px 0 0;padding:0;list-style:none;counter-reset:s}
+.steps li{counter-increment:s;position:relative;padding:0 0 18px 48px}
+.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:34px;height:34px;border-radius:50%;
+  border:2px solid var(--gold);color:var(--gold);font-weight:800;display:flex;align-items:center;justify-content:center}
+.steps strong{display:block}
+.steps span{color:var(--muted)}
+
+details{border-top:1px solid var(--line);padding:14px 0}
+details:last-of-type{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;font-weight:700;min-height:32px}
+details p{margin:10px 0 0;color:var(--muted)}
+
+.contact{text-align:center}
+.contact p{color:var(--muted);max-width:30em;margin:0 auto 20px}
+
+footer{border-top:1px solid var(--line);padding:24px 0 40px;color:var(--muted);font-size:15px;
+  display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between}
+footer nav{display:flex;gap:18px;flex-wrap:wrap}
+
+@media (min-width:760px){
+  .hero{grid-template-columns:1.15fr .85fr;align-items:center;padding:48px 0 64px}
+  .plans{grid-template-columns:repeat(3,1fr)}
+  .ticket{justify-self:end}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="brand" href="#">GESTION PRO</a>
+    <a class="btn small" href="https://gestion-pro-john.vercel.app/">Se connecter</a>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div>
+        <h1>Votre caisse tombe juste, chaque soir.</h1>
+        <p class="lead">GESTION PRO suit vos ventes, votre stock, vos crédits clients et votre caisse depuis le téléphone. Pour les bars, snacks, restaurants et boutiques.</p>
+        <div class="cta">
+          <a class="btn gold" href="https://gestion-pro-john.vercel.app/">Essayer gratuitement</a>
+          <a class="btn" data-wa="Bonjour, je souhaite en savoir plus sur GESTION PRO." href="#contact">Écrire sur WhatsApp</a>
+        </div>
+      </div>
+      <div class="ticket" role="img" aria-label="Exemple de clôture de caisse : fonds 20 000, ventes en espèces 148 500, achat 35 000, attendu 133 500, compté 133 500, écart 0 FCFA">
+        <div class="t">Clôture de caisse</div>
+        <div class="ex">Exemple, en FCFA</div>
+        <div class="l"><span>Fonds de caisse</span><span>20 000</span></div>
+        <div class="l"><span>Ventes en espèces</span><span>+148 500</span></div>
+        <div class="l"><span>Achat de marchandises</span><span>-35 000</span></div>
+        <div class="sep"></div>
+        <div class="l tot"><span>Attendu</span><span>133 500</span></div>
+        <div class="l tot"><span>Compté</span><span>133 500</span></div>
+        <div class="sep"></div>
+        <div class="gap"><span>Écart</span><span>0</span></div>
+      </div>
+    </div>
+
+    <section id="avantages">
+      <h2>Ce que vous gagnez</h2>
+      <p class="intro">Les pertes d’un commerce viennent rarement d’un gros vol. Elles viennent de petits oublis, jour après jour.</p>
+      <ul class="gains">
+        <li><h3>Plus de ventes à crédit oubliées</h3>
+          <p>Chaque client a son carnet, son plafond de crédit et ses règlements. Vous relancez les dettes par WhatsApp en un geste.</p></li>
+        <li><h3>Le stock suit chaque bouteille</h3>
+          <p>Entrées, pertes, ajustements et inventaire physique sont enregistrés, avec le motif.</p></li>
+        <li><h3>L’écart de caisse ne se cache plus</h3>
+          <p>À l’ouverture et à la clôture, le caissier compte sans voir le montant attendu. L’écart est inscrit dans la trésorerie.</p></li>
+        <li><h3>Votre bénéfice du jour, sans calcul</h3>
+          <p>Chiffre d’affaires, dépenses, bénéfice estimatif, solde de caisse et créances clients, dès l’ouverture de l’application.</p></li>
+        <li><h3>Chacun voit ce qui le concerne</h3>
+          <p>Propriétaire, gérant et caissier ont des droits différents. Chaque commerce ne voit que ses propres données.</p></li>
+      </ul>
+    </section>
+
+    <section id="tarifs">
+      <h2>Trois formules, un prix par mois</h2>
+      <p class="intro">Caisse, stock, ventes et crédits clients sont inclus dans toutes les formules.</p>
+      <div class="plans">
+        <article class="plan">
+          <h3>Starter</h3>
+          <div class="price">3&nbsp;000 FCFA <span>par mois</span></div>
+          <ul>
+            <li>2 utilisateurs</li>
+            <li>100 produits</li>
+          </ul>
+          <a class="btn" data-wa="Bonjour, je souhaite m’abonner à la formule Starter de GESTION PRO." href="#contact">Choisir Starter</a>
+        </article>
+        <article class="plan">
+          <h3>Business</h3>
+          <div class="price">7&nbsp;500 FCFA <span>par mois</span></div>
+          <ul>
+            <li>5 utilisateurs</li>
+            <li>500 produits</li>
+            <li>Rapports avancés</li>
+          </ul>
+          <a class="btn gold" data-wa="Bonjour, je souhaite m’abonner à la formule Business de GESTION PRO." href="#contact">Choisir Business</a>
+        </article>
+        <article class="plan">
+          <h3>Premium</h3>
+          <div class="price">15&nbsp;000 FCFA <span>par mois</span></div>
+          <ul>
+            <li>Utilisateurs illimités</li>
+            <li>Produits illimités</li>
+            <li>Rapports avancés</li>
+          </ul>
+          <a class="btn" data-wa="Bonjour, je souhaite m’abonner à la formule Premium de GESTION PRO." href="#contact">Choisir Premium</a>
+        </article>
+      </div>
+      <p class="note">Paiement par MTN Mobile Money ou Orange Money. Votre formule est activée après vérification du paiement.</p>
+    </section>
+
+    <section id="demarrer">
+      <h2>Démarrer en quatre étapes</h2>
+      <ol class="steps">
+        <li><strong>Créez votre commerce</strong><span>Gratuitement, avec votre adresse e-mail.</span></li>
+        <li><strong>Ajoutez vos produits et votre stock de départ</strong><span>Prix d’achat et prix de vente, en bouteille, casier ou autre unité.</span></li>
+        <li><strong>Faites votre première vente</strong><span>Ouvrez la caisse avec le montant compté, puis encaissez.</span></li>
+        <li><strong>Abonnez-vous pour continuer</strong><span>Payez par Mobile Money, envoyez la référence dans l’application, et votre formule est activée.</span></li>
+      </ol>
+    </section>
+
+    <section id="questions">
+      <h2>Questions fréquentes</h2>
+      <details><summary>Faut-il une connexion internet ?</summary>
+        <p>Oui. L’application fonctionne sur le téléphone, avec une connexion internet.</p></details>
+      <details><summary>Mes données sont-elles protégées ?</summary>
+        <p>Chaque commerce ne voit que ses propres données, et chaque employé n’accède qu’à ce que son rôle permet.</p></details>
+      <details><summary>Comment payer l’abonnement ?</summary>
+        <p>Envoyez le montant par MTN Mobile Money ou Orange Money, puis indiquez la référence de la transaction dans l’application. Votre formule est activée après vérification du paiement.</p></details>
+      <details><summary>Et si j’ai besoin d’une formule plus grande ?</summary>
+        <p>Écrivez-nous sur WhatsApp : nous activons la formule choisie après paiement.</p></details>
+    </section>
+
+    <section id="contact" class="contact">
+      <h2>Une question ? Parlons-en.</h2>
+      <p>Écrivez-nous sur WhatsApp. Nous répondons pour vous aider à choisir la formule adaptée à votre commerce.</p>
+      <a class="btn gold" data-wa="Bonjour, je souhaite en savoir plus sur GESTION PRO." href="#contact">Écrire sur WhatsApp</a>
+    </section>
+  </main>
+
+  <footer>
+    <span>GESTION PRO, 2026</span>
+    <nav>
+      <a href="conditions.html">Conditions d’utilisation</a>
+      <a href="confidentialite.html">Confidentialité</a>
+    </nav>
+  </footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  /* À MODIFIER : votre numéro WhatsApp, avec l’indicatif du pays, sans « + » ni espaces.
+     Exemple pour le Cameroun : 237612345678 */
+  var WHATSAPP = '237675620323';
+
+  var ready = /^\d{11,15}$/.test(WHATSAPP);
+  if (!ready) console.warn('presentation.html : renseignez le numéro WhatsApp dans la variable WHATSAPP.');
+  document.querySelectorAll('a[data-wa]').forEach(function (a) {
+    if (ready) {
+      a.href = 'https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent(a.getAttribute('data-wa'));
+      a.target = '_blank';
+      a.rel = 'noopener';
+    }
+  });
+})();
+</script>
+</body>
+</html>
