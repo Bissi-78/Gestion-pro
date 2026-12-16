@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0a1020">
+<title>Démarrer avec GESTION PRO</title>
+<style>
+:root{--bg:#0a1020;--card:#121b36;--line:#243057;--text:#e9edf7;--muted:#9aa6c4;--gold:#c9a227;--gold-ink:#1a1405;--ok:#2fb67c;--bad:#e0584a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.55 Roboto,system-ui,-apple-system,"Segoe UI",sans-serif;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.wrap{max-width:640px;margin:0 auto;padding:0 18px 56px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 0}
+.brand{font-weight:800;font-size:19px;color:var(--gold);text-decoration:none}
+h1{font-size:clamp(26px,7vw,34px);line-height:1.12;margin:6px 0 8px;letter-spacing:-.01em}
+h2{font-size:20px;margin:0 0 6px}
+p{margin:0 0 12px;color:var(--muted)}
+section{padding:26px 0;border-top:1px solid var(--line)}
+button,.btn{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:12px 20px;border-radius:12px;
+  border:1px solid var(--line);background:transparent;color:var(--text);text-decoration:none;font-weight:700}
+.btn.gold{background:var(--gold);border-color:var(--gold);color:var(--gold-ink)}
+.types{display:grid;gap:10px;margin:14px 0}
+.type{text-align:left;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:14px 16px;color:var(--text)}
+.type strong{display:block;font-size:18px}
+.type span{color:var(--muted);font-size:15px}
+.type[aria-pressed="true"]{border-color:var(--gold)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px;padding:0;list-style:none}
+.chips li{border:1px solid var(--line);border-radius:99px;padding:5px 12px;font-size:15px;background:var(--card)}
+.steps{list-style:none;margin:14px 0 0;padding:0}
+.steps li{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.mark{flex:none;width:28px;height:28px;border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px}
+.done .mark{border-color:var(--ok);color:var(--ok)}
+.steps b{display:block}
+.steps small{color:var(--muted);font-size:15px}
+.progress{font-weight:700;color:var(--gold)}
+#msg{margin-top:12px;min-height:24px}
+#msg.err{color:var(--bad)}
+#msg.ok{color:var(--ok)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="brand" href="https://gestion-pro-john.vercel.app/">GESTION PRO</a>
+    <a class="btn" style="min-height:40px;padding:8px 14px;font-size:15px" href="https://gestion-pro-john.vercel.app/">Ouvrir l’application</a>
+  </header>
+  <main id="main"></main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  /* À MODIFIER : la clé publique (publishable) de votre projet Supabase, la même que dans admin.html */
+  var SUPABASE_URL = 'https://qyezzfuahaypdksfvjld.supabase.co';
+  var SUPABASE_KEY = 'sb_publishable_C-qSIn1-tMwJD6IGj54LGA_CrEaCwmQ';
+  var APP_URL = 'https://gestion-pro-john.vercel.app/';
+
+  var TEMPLATES = {
+    bar: { label: 'Bar', text: 'Bières, sodas, liqueurs, grillades.',
+      cats: ['Bières', 'Sodas et jus', 'Eaux', 'Liqueurs et spiritueux', 'Vins et champagnes', 'Grillades et snacks', 'Divers'] },
+    snack: { label: 'Snack ou restaurant', text: 'Plats, grillades, boissons et desserts.',
+      cats: ['Plats', 'Grillades', 'Accompagnements', 'Boissons fraîches', 'Boissons chaudes', 'Desserts', 'Divers'] },
+    boutique: { label: 'Boutique', text: 'Alimentation, boissons, entretien, hygiène.',
+      cats: ['Alimentation', 'Boissons', 'Produits d’entretien', 'Hygiène et beauté', 'Papeterie', 'Divers'] }
+  };
+
+  var STEPS = [
+    { t: 'categories', label: 'Choisir vos catégories', hint: 'Utilisez un modèle ci-dessus, ou créez-les dans Stocks.' },
+    { t: 'products', label: 'Ajouter vos produits et leurs prix', hint: 'Dans Stocks : prix d’achat, prix de vente et unité.' },
+    { t: 'stock_movements', label: 'Enregistrer le stock de départ', hint: 'Dans Stocks : une Entrée par produit, sans cocher « Payé depuis la caisse ».' },
+    { t: 'cash_movements', label: 'Déposer le fonds de caisse', hint: 'Dans Caisse : un Dépôt « Fonds initial » du montant réellement présent.' },
+    { t: 'cash_sessions', label: 'Ouvrir la caisse', hint: 'Dans Caisse : comptez le montant, puis ouvrez la session.' },
+    { t: 'employees', label: 'Ajouter votre caissier (facultatif)', hint: 'Dans Plus, Employés : nom, e-mail et rôle.' },
+    { t: 'sales', label: 'Faire une première vente', hint: 'Dans Ventes.' }
+  ];
+
+  var main = document.getElementById('main');
+  var db = null;
+  var chosen = null;
+
+  function h(tag, props) {
+    var n = document.createElement(tag);
+    var p = props || {};
+    Object.keys(p).forEach(function (k) {
+      var v = p[k];
+      if (k === 'class') n.className = v;
+      else if (k.indexOf('on') === 0) n.addEventListener(k.slice(2), v);
+      else if (v !== false && v !== null && v !== undefined) n.setAttribute(k, v);
+    });
+    for (var i = 2; i < arguments.length; i++) {
+      [].concat(arguments[i]).forEach(function (c) { if (c !== null && c !== undefined && c !== false) n.append(c); });
+    }
+    return n;
+  }
+
+  function message(title, text, link) {
+    main.replaceChildren(h('div', { class: 'card' },
+      h('h2', {}, title), h('p', {}, text),
+      link ? h('a', { class: 'btn gold', href: APP_URL }, link) : null));
+  }
+
+  function explain(err) {
+    var m = (err && err.message) || '';
+    if ((err && err.code === 'PGRST202') || /Could not find the function/i.test(m))
+      return 'Le script SQL des modèles de catégories n’est pas encore installé dans Supabase.';
+    if (/Accès refusé/i.test(m)) return 'Seul un propriétaire ou un gérant peut créer des catégories.';
+    return m || 'Erreur inconnue.';
+  }
+
+  function say(text, cls) {
+    var el = document.getElementById('msg');
+    el.textContent = text;
+    el.className = cls || '';
+  }
+
+  function renderTemplates() {
+    var typeBtns = Object.keys(TEMPLATES).map(function (k) {
+      var t = TEMPLATES[k];
+      return h('button', { class: 'type', type: 'button', 'data-k': k, 'aria-pressed': 'false', onclick: function () { choose(k); } },
+        h('strong', {}, t.label), h('span', {}, t.text));
+    });
+    return h('section', {},
+      h('h2', {}, 'Vos catégories'),
+      h('p', {}, 'Choisissez le modèle qui ressemble à votre commerce. Les catégories existantes sont conservées, et vous pourrez les modifier ensuite.'),
+      h('div', { class: 'types' }, typeBtns),
+      h('ul', { class: 'chips', id: 'chips' }),
+      h('button', { class: 'btn gold', id: 'create', type: 'button', disabled: 'disabled', onclick: create }, 'Créer ces catégories'),
+      h('div', { id: 'msg', role: 'status' }));
+  }
+
+  function choose(k) {
+    chosen = k;
+    document.querySelectorAll('.type').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-k') === k ? 'true' : 'false');
+    });
+    var chips = document.getElementById('chips');
+    chips.replaceChildren.apply(chips, TEMPLATES[k].cats.map(function (c) { return h('li', {}, c); }));
+    document.getElementById('create').removeAttribute('disabled');
+    say('');
+  }
+
+  async function create() {
+    if (!chosen) return;
+    say('Création en cours…');
+    var res = await db.rpc('apply_category_template', { p_type: chosen });
+    if (res.error) { say(explain(res.error), 'err'); return; }
+    var n = Number(res.data) || 0;
+    say(n === 0 ? 'Ces catégories existent déjà.' : n + (n > 1 ? ' catégories créées.' : ' catégorie créée.'), 'ok');
+    renderProgress();
+  }
+
+  async function count(t) {
+    var r = await db.from(t).select('id', { count: 'exact', head: true });
+    return r.error ? null : r.count;
+  }
+
+  async function renderProgress() {
+    var box = document.getElementById('progress');
+    var counts = await Promise.all(STEPS.map(function (s) { return count(s.t); }));
+    var done = 0;
+    var items = STEPS.map(function (s, i) {
+      var ok = counts[i] !== null && counts[i] > 0;
+      if (ok) done++;
+      return h('li', { class: ok ? 'done' : '' },
+        h('span', { class: 'mark', 'aria-hidden': 'true' }, ok ? '✓' : String(i + 1)),
+        h('div', {}, h('b', {}, s.label), h('small', {}, ok ? 'Fait.' : s.hint)));
+    });
+    box.replaceChildren(
+      h('h2', {}, 'Votre progression'),
+      h('p', { class: 'progress' }, done + ' étape' + (done > 1 ? 's' : '') + ' sur ' + STEPS.length),
+      h('ul', { class: 'steps' }, items),
+      h('p', { style: 'margin-top:18px' }, h('a', { class: 'btn gold', href: APP_URL }, 'Continuer dans l’application')));
+  }
+
+  async function boot() {
+    if (!window.supabase) { message('Chargement impossible', 'Vérifiez votre connexion et rechargez la page.'); return; }
+    if (SUPABASE_KEY.indexOf('COLLEZ') === 0) { message('Clé publique manquante', 'Ouvrez demarrer.html et remplacez COLLEZ_ICI_LA_CLE_PUBLIQUE par la clé publique de votre projet Supabase.'); return; }
+    /* Même session que l’application : pas de nouvelle connexion à faire. */
+    db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    var s = await db.auth.getSession();
+    if (!s.data || !s.data.session) {
+      message('Connectez-vous d’abord', 'Ouvrez l’application, connectez-vous, puis revenez sur cette page.', 'Ouvrir l’application');
+      return;
+    }
+    main.replaceChildren(
+      h('h1', {}, 'Démarrer avec GESTION PRO'),
+      h('p', {}, 'Quelques étapes pour que votre commerce soit prêt dès le premier jour.'),
+      renderTemplates(),
+      h('section', { id: 'progress' }));
+    renderProgress();
+  }
+  boot();
+})();
+</script>
+</body>
+</html>
