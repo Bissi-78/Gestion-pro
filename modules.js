@@ -582,3 +582,18 @@ ALLOW.caissier = ["dash","ventes","caisse","clients"];
     location.reload();
   };
 })();
+/* Démarrage : bandeau d’aide pour les nouveaux commerces */
+(function () {
+  var avantEnter = enter, avantDash = dash2;
+  enter = async function () {
+    await avantEnter();
+    if (typeof ME !== "undefined" && ME && ME.r) { S.pret = true; draw(); }
+  };
+  dash2 = function () {
+    var h = avantDash();
+    if (!S.pret || ME.r == "caissier" || S.prods.length) return h;
+    return '<div class="card" style="margin-bottom:12px;border:1px solid #c9a227"><h2>Démarrer avec GESTION PRO</h2>'
+      + '<p style="color:var(--muted)">Créez vos catégories, ajoutez vos produits et ouvrez la caisse : l’assistant vous guide pas à pas.</p>'
+      + '<a class="btn" style="display:block;text-align:center;text-decoration:none" href="/demarrer.html">Ouvrir l’assistant de démarrage</a></div>' + h;
+  };
+})();
