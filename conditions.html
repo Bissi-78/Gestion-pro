@@ -26,7 +26,6 @@ li{margin-bottom:4px}
 a{color:var(--gold)}
 :focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 .box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:16px 0}
-.todo{background:rgba(201,162,39,.22);color:#f3dc8a;padding:1px 6px;border-radius:4px}
 footer{border-top:1px solid var(--line);margin-top:36px;padding-top:20px;color:var(--muted);font-size:15px;
   display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between}
 footer nav{display:flex;gap:18px;flex-wrap:wrap}
@@ -41,15 +40,14 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
 
   <main>
     <h1>Conditions d’utilisation</h1>
-    <p class="maj">Dernière mise à jour : 15 décembre 2026</p>
+    <p class="maj">Dernière mise à jour : 17 décembre 2026</p>
 
     <div class="box">
       <p style="margin:0">Ces conditions encadrent l’utilisation de GESTION PRO et de l’abonnement. En créant un compte, vous les acceptez. Lisez-les avant de commencer.</p>
     </div>
 
     <h2><span>1</span>Éditeur du service</h2>
-    <p>GESTION PRO est édité par NOUMBISSI Jean, basé à Yaoundé (Cameroun). Contact : WhatsApp au <span class="wa-num"><mark class="todo">[numéro WhatsApp à renseigner]</mark></span>.</p>
-    <p><mark class="todo">[À compléter : statut juridique et numéro d’immatriculation, si vous en avez un]</mark></p>
+    <p>GESTION PRO est édité par NOUMBISSI Jean, basé à Yaoundé (Cameroun). Contact : WhatsApp au <a href="https://wa.me/237675620323" target="_blank" rel="noopener">+237 675 62 03 23</a>.</p>
 
     <h2><span>2</span>Le service</h2>
     <p>GESTION PRO est une application en ligne, utilisable depuis un navigateur, qui permet à un commerce (bar, snack, restaurant, boutique) de suivre ses ventes, son stock, sa caisse, ses dépenses et les crédits accordés à ses clients, et de consulter des rapports. Les fonctions disponibles dépendent de la formule choisie.</p>
@@ -67,7 +65,7 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
       <li><strong>Business</strong> : 7 500 FCFA par mois, 5 utilisateurs, 500 produits, rapports avancés.</li>
       <li><strong>Premium</strong> : 15 000 FCFA par mois, utilisateurs et produits illimités, rapports avancés.</li>
     </ul>
-    <p>Les prix sont indiqués en francs CFA (FCFA). <mark class="todo">[À compléter : mention sur les taxes applicables, si nécessaire]</mark></p>
+    <p>Les prix sont indiqués en francs CFA (FCFA).</p>
     <p>Nous pouvons modifier les prix et le contenu des formules. Un changement ne s’applique pas à une période déjà payée, et il vous est annoncé avant son entrée en vigueur.</p>
 
     <h2><span>6</span>Paiement et activation</h2>
@@ -116,7 +114,7 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
     <p>Ces conditions sont régies par le droit camerounais. En cas de désaccord, nous cherchons d’abord une solution amiable. À défaut, les tribunaux compétents de Yaoundé seront saisis.</p>
 
     <h2><span>17</span>Contact</h2>
-    <p>Pour toute question : WhatsApp au <span class="wa-num"><mark class="todo">[numéro WhatsApp à renseigner]</mark></span>.</p>
+    <p>Pour toute question : WhatsApp au <a href="https://wa.me/237675620323" target="_blank" rel="noopener">+237 675 62 03 23</a>.</p>
   </main>
 
   <footer>
@@ -128,23 +126,5 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
   </footer>
 </div>
 
-<script>
-(function () {
-  'use strict';
-  /* À MODIFIER : votre numéro WhatsApp, avec l’indicatif du pays, sans « + » ni espaces.
-     Exemple pour le Cameroun : 237612345678 */
-  var WHATSAPP = '237675620323';
-
-  if (!/^\d{11,15}$/.test(WHATSAPP)) return;
-  document.querySelectorAll('.wa-num').forEach(function (el) {
-    var a = document.createElement('a');
-    a.href = 'https://wa.me/' + WHATSAPP;
-    a.target = '_blank';
-    a.rel = 'noopener';
-    a.textContent = '+' + WHATSAPP;
-    el.replaceChildren(a);
-  });
-})();
-</script>
 </body>
 </html>

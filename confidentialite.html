@@ -26,7 +26,6 @@ li{margin-bottom:4px}
 a{color:var(--gold)}
 :focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 .box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:16px 0}
-.todo{background:rgba(201,162,39,.22);color:#f3dc8a;padding:1px 6px;border-radius:4px}
 footer{border-top:1px solid var(--line);margin-top:36px;padding-top:20px;color:var(--muted);font-size:15px;
   display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between}
 footer nav{display:flex;gap:18px;flex-wrap:wrap}
@@ -41,7 +40,7 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
 
   <main>
     <h1>Politique de confidentialité</h1>
-    <p class="maj">Dernière mise à jour : 15 décembre 2026</p>
+    <p class="maj">Dernière mise à jour : 17 décembre 2026</p>
 
     <div class="box">
       <p style="margin:0">Cette page explique quelles données GESTION PRO enregistre, pourquoi, qui peut y accéder et quels sont vos droits. Nous ne vendons pas vos données.</p>
@@ -83,9 +82,9 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
     </ul>
     <p>Les paiements par MTN Mobile Money ou Orange Money se font hors de l’application : nous recevons seulement la référence et le numéro que vous déclarez. Les relances WhatsApp s’ouvrent depuis le téléphone de l’utilisateur : l’application ne les envoie pas à sa place.</p>
 
-    <h2><span>6</span>Hébergement hors du Cameroun</h2>
-    <p>Nos prestataires techniques peuvent stocker les données sur des serveurs situés hors du Cameroun. Nous veillons à respecter les formalités que la loi camerounaise prévoit pour de tels transferts.</p>
-    <p><mark class="todo">[À compléter après vérification : autorisation ou déclaration auprès de l’Autorité de protection des données à caractère personnel]</mark></p>
+    <h2><span>6</span>Où sont hébergées vos données</h2>
+    <p>Les données de GESTION PRO (compte, ventes, stock, caisse, clients) sont stockées chez Supabase, sur des serveurs situés en <strong>Irlande (Union européenne)</strong>. Le site est diffusé par Vercel, qui s’appuie sur un réseau de serveurs répartis dans plusieurs pays.</p>
+    <p>Vos données sont donc hébergées hors du Cameroun. Nous veillons à respecter les règles qui s’appliquent à ce type d’hébergement et de transfert.</p>
 
     <h2><span>7</span>Durée de conservation</h2>
     <p>Vos données sont conservées pendant votre abonnement, puis 12 mois après sa fin. Les informations liées aux paiements d’abonnement sont conservées le temps exigé par la loi. Vous pouvez demander une suppression plus tôt, sauf obligation légale de conservation.</p>
@@ -101,7 +100,7 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
 
     <h2><span>9</span>Vos droits</h2>
     <p>Conformément à la loi n° 2024/017 du 23 décembre 2024 portant protection des données à caractère personnel, vous pouvez demander l’accès à vos données, leur correction, leur suppression, ou vous opposer à certains traitements, dans les conditions prévues par la loi.</p>
-    <p>Pour exercer vos droits, écrivez-nous sur WhatsApp au <span class="wa-num"><mark class="todo">+237 675 620 323</mark></span>. Nous pourrons vous demander de prouver votre identité, et nous répondons dans un délai raisonnable. Vous pouvez aussi saisir l’Autorité de protection des données à caractère personnel.</p>
+    <p>Pour exercer vos droits, écrivez-nous sur WhatsApp au <a href="https://wa.me/237675620323" target="_blank" rel="noopener">+237 675 62 03 23</a>. Nous pourrons vous demander de prouver votre identité, et nous répondons dans un délai raisonnable. Vous pouvez aussi saisir l’Autorité de protection des données à caractère personnel.</p>
     <p>Si vous êtes client d’un commerce qui utilise GESTION PRO, adressez-vous d’abord à ce commerce, qui est responsable de vos données.</p>
 
     <h2><span>10</span>Stockage dans votre navigateur</h2>
@@ -114,7 +113,7 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
     <p>Nous pouvons mettre à jour cette politique. La date de mise à jour figure en haut de la page, et les changements importants vous sont annoncés dans l’application ou par WhatsApp.</p>
 
     <h2><span>13</span>Contact</h2>
-    <p>NOUMBISSI Jean, Yaoundé (Cameroun). WhatsApp : <span class="wa-num"><mark class="todo">+237 675 620 323</mark></span>.</p>
+    <p>NOUMBISSI Jean, Yaoundé (Cameroun). WhatsApp : <a href="https://wa.me/237675620323" target="_blank" rel="noopener">+237 675 62 03 23</a>.</p>
   </main>
 
   <footer>
@@ -126,23 +125,5 @@ footer nav{display:flex;gap:18px;flex-wrap:wrap}
   </footer>
 </div>
 
-<script>
-(function () {
-  'use strict';
-  /* À MODIFIER : votre numéro WhatsApp, avec l’indicatif du pays, sans « + » ni espaces.
-     Exemple pour le Cameroun : 237612345678 */
-  var WHATSAPP = '237675620323';
-
-  if (!/^\d{11,15}$/.test(WHATSAPP)) return;
-  document.querySelectorAll('.wa-num').forEach(function (el) {
-    var a = document.createElement('a');
-    a.href = 'https://wa.me/' + WHATSAPP;
-    a.target = '_blank';
-    a.rel = 'noopener';
-    a.textContent = '+' + WHATSAPP;
-    el.replaceChildren(a);
-  });
-})();
-</script>
 </body>
 </html>
