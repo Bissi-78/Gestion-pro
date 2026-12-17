@@ -3,5 +3,5 @@
    Ne collez jamais la clé secret ou service_role. */
 window.GP_CONFIG = {
   url: 'https://qyezzfuahaypdksfvjld.supabase.co',
-  key: 'COLLEZ_ICI_LA_CLE_PUBLIQUE'
+  key: 'sb_publishable_C-qSIn1-tMwJD6IGj54LGA_CrEaCwmQ'
 };
