@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0a1020">
-<title>Administration GESTION PRO</title>
+<title>Administration</title>
 <style>
 :root{
   --bg:#0a1020; --card:#121b36; --line:#243057; --text:#e9edf7; --muted:#93a0c0;
@@ -18,13 +18,13 @@ html,body{margin:0;background:var(--bg);color:var(--text);
   padding-top:calc(16px + env(safe-area-inset-top,0px))}
 h1{font-size:22px;margin:0}
 h2{font-size:18px;margin:0 0 6px}
-h3{font-size:17px;margin:0}
+h4{font-size:15px;margin:16px 0 8px;color:var(--gold)}
 p{margin:0 0 12px;color:var(--muted)}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
 .top small{display:block;color:var(--gold);font-weight:700;letter-spacing:.02em}
 .actions{display:flex;gap:8px}
 button{font:inherit;cursor:pointer}
-button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .btn{border:1px solid var(--line);background:transparent;color:var(--text);border-radius:10px;padding:10px 14px;min-height:44px}
 .btn.gold{background:var(--gold);border-color:var(--gold);color:var(--gold-ink);font-weight:700}
 .btn.bad{border-color:var(--bad);color:var(--bad)}
@@ -34,6 +34,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 .tab[aria-selected="true"]{background:var(--gold);color:var(--gold-ink)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
 .head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:10px}
+h3{font-size:17px;margin:0}
 .badge{font-size:13px;font-weight:700;padding:3px 10px;border-radius:99px;border:1px solid var(--line);white-space:nowrap}
 .badge.en_attente,.badge.essai{color:var(--gold);border-color:var(--gold)}
 .badge.confirme,.badge.actif{color:var(--ok);border-color:var(--ok)}
@@ -44,9 +45,16 @@ dt{color:var(--muted)}
 dd{margin:0;text-align:right;overflow-wrap:anywhere}
 .link{background:none;border:0;color:var(--gold);padding:0 0 0 10px;text-decoration:underline;font-size:14px}
 label{display:block;margin:0 0 6px;color:var(--muted)}
-input{width:100%;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+input,select{width:100%;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
 .btns{display:flex;gap:8px}
 .btns .btn{flex:1}
+.inline{display:flex;gap:8px;align-items:flex-start}
+.inline input{margin-bottom:0}
+.inline .btn{flex:none}
+.panel{border-top:1px solid var(--line);margin-top:12px;padding-top:4px}
+.urow{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px}
+.urow b{display:block}
+.urow small{color:var(--muted);display:block;margin-bottom:8px;overflow-wrap:anywhere}
 .empty{color:var(--muted);text-align:center;padding:28px 8px}
 #toast{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));max-width:608px;margin:0 auto;
   background:var(--card);border:1px solid var(--gold);border-radius:12px;padding:12px 14px;display:none;z-index:5}
@@ -61,13 +69,15 @@ body.busy button{opacity:.55;pointer-events:none}
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
 <script>
 (function () {
   'use strict';
 
-  /* ---- À MODIFIER : la clé publique (publishable) de votre projet Supabase ---- */
-  var SUPABASE_URL = 'https://qyezzfuahaypdksfvjld.supabase.co';
-  var SUPABASE_KEY = 'sb_publishable_C-qSIn1-tMwJD6IGj54LGA_CrEaCwmQ';
+  /* La clé publique se renseigne une seule fois dans le fichier config.js */
+  var CFG = window.GP_CONFIG || {};
+  var SUPABASE_URL = CFG.url || 'https://qyezzfuahaypdksfvjld.supabase.co';
+  var SUPABASE_KEY = CFG.key || 'COLLEZ_ICI_LA_CLE_PUBLIQUE';
 
   /* Tarifs mensuels (FCFA) servant à afficher le montant attendu */
   var PRICES = { starter: 3000, business: 7500, premium: 15000 };
@@ -75,10 +85,11 @@ body.busy button{opacity:.55;pointer-events:none}
   var STATUS = { en_attente: 'En attente', confirme: 'Confirmé', refuse: 'Refusé' };
   var BIZ_STATUS = { essai: 'Essai', actif: 'Actif', expire: 'Expiré', suspendu: 'Suspendu' };
   var METHODS = { mtn: 'MTN Mobile Money', orange: 'Orange Money', manuel: 'Paiement manuel' };
+  var PLAN_OPTIONS = [['', 'Ne pas changer la formule'], ['starter', 'Starter'], ['business', 'Business'], ['premium', 'Premium']];
 
   var app = document.getElementById('app');
   var db = null;
-  var state = { tab: 'pending', pending: [], history: [], businesses: [] };
+  var state = { tab: 'pending', pending: [], history: [], businesses: [], open: {}, cancel: {} };
 
   /* ---------- utilitaires ---------- */
   function h(tag, props) {
@@ -125,7 +136,7 @@ body.busy button{opacity:.55;pointer-events:none}
   function explain(err) {
     var m = (err && err.message) || '';
     if ((err && err.code === 'PGRST202') || /Could not find the function/i.test(m))
-      return 'Le script SQL d’administration n’est pas encore installé dans Supabase.';
+      return 'Le script SQL des outils d’administration n’est pas encore installé dans Supabase.';
     if (/Accès refusé/i.test(m)) return 'Ce compte n’a pas accès à l’administration.';
     return m || 'Erreur inconnue.';
   }
@@ -136,24 +147,41 @@ body.busy button{opacity:.55;pointer-events:none}
     t.className = isErr ? 'err' : '';
     t.style.display = 'block';
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { t.style.display = 'none'; }, 4000);
+    toastTimer = setTimeout(function () { t.style.display = 'none'; }, 5000);
   }
   function setBusy(v) { document.body.classList.toggle('busy', !!v); }
   function copy(text) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(
-        function () { toast('Référence copiée.'); },
-        function () { toast('Copie impossible. Référence : ' + text, true); }
+        function () { toast('Copié.'); },
+        function () { toast('Copie impossible : ' + text, true); }
       );
     } else {
-      toast('Copie impossible. Référence : ' + text, true);
+      toast('Copie impossible : ' + text, true);
     }
+  }
+  function genPassword() {
+    var chars = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+    var a = new Uint32Array(10);
+    crypto.getRandomValues(a);
+    var s = '';
+    for (var i = 0; i < a.length; i++) s += chars.charAt(a[i] % chars.length);
+    return s + '7';
   }
   function detail(label, value, copyable) {
     if (value === null || value === undefined || value === '') return null;
     var dd = h('dd', {}, String(value));
     if (copyable) dd.append(h('button', { class: 'link', type: 'button', onclick: function () { copy(String(value)); } }, 'Copier'));
     return h('div', { class: 'row' }, h('dt', {}, label), dd);
+  }
+  async function act(fn, args, okMsg) {
+    setBusy(true);
+    var res = await db.rpc(fn, args);
+    setBusy(false);
+    if (res.error) { toast(explain(res.error), true); return false; }
+    toast(okMsg);
+    await refresh();
+    return true;
   }
 
   /* ---------- écrans ---------- */
@@ -205,6 +233,20 @@ body.busy button{opacity:.55;pointer-events:none}
     );
   }
 
+  function cancelPanel(row) {
+    var sel = h('select', { 'aria-label': 'Formule à rétablir' },
+      PLAN_OPTIONS.map(function (o) { return h('option', { value: o[0] }, o[1]); }));
+    var note = h('input', { type: 'text', placeholder: 'Raison de l’annulation (facultatif)' });
+    return h('div', { class: 'panel' },
+      h('p', { class: 'note' }, 'Les jours ajoutés par cette confirmation sont retirés (30 jours par mois payé). Choisissez la formule à rétablir si elle avait changé.'),
+      h('label', {}, 'Formule à rétablir'), sel, note,
+      h('button', { class: 'btn bad', type: 'button', style: 'width:100%', onclick: function () {
+        if (!window.confirm('Annuler cette confirmation pour ' + (row.business_name || 'ce commerce') + ' ?')) return;
+        act('platform_cancel_payment', { p_id: row.id, p_restore_plan: sel.value || null, p_note: note.value.trim() || null },
+          'Confirmation annulée.');
+      } }, 'Annuler la confirmation'));
+  }
+
   function paymentCard(row, withActions) {
     var plan = pick(row, ['plan_code', 'plan']);
     var months = pick(row, ['months', 'duration_months']);
@@ -238,22 +280,88 @@ body.busy button{opacity:.55;pointer-events:none}
           h('button', { class: 'btn gold', type: 'button', onclick: function () { decide(row, true, noteInput.value.trim()); } }, 'Confirmer le paiement'),
           h('button', { class: 'btn bad', type: 'button', onclick: function () { decide(row, false, noteInput.value.trim()); } }, 'Refuser'))
       );
+    } else if (st === 'confirme' && !/\[Annulé/.test(row.note || '')) {
+      card.append(h('button', { class: 'btn small bad', type: 'button', onclick: function () {
+        state.cancel[row.id] = !state.cancel[row.id]; renderTab();
+      } }, state.cancel[row.id] ? 'Fermer' : 'Annuler cette confirmation'));
+      if (state.cancel[row.id]) card.append(cancelPanel(row));
     }
     return card;
+  }
+
+  async function loadUsers(bid, box) {
+    box.replaceChildren(h('p', { class: 'note' }, 'Chargement…'));
+    var res = await db.rpc('platform_list_users', { p_business: bid });
+    if (res.error) { box.replaceChildren(h('p', { class: 'note' }, explain(res.error))); return; }
+    var users = res.data || [];
+    if (!users.length) { box.replaceChildren(h('p', { class: 'note' }, 'Aucun utilisateur.')); return; }
+    box.replaceChildren.apply(box, users.map(userRow));
+  }
+
+  function userRow(u) {
+    var pw = h('input', { type: 'text', placeholder: 'Nouveau mot de passe (8 caractères minimum)', autocomplete: 'off', 'aria-label': 'Nouveau mot de passe' });
+    var gen = h('button', { class: 'btn small', type: 'button', onclick: function () { pw.value = genPassword(); } }, 'Générer');
+    var save = h('button', { class: 'btn small gold', type: 'button', onclick: async function () {
+      if (pw.value.length < 8) { toast('8 caractères minimum.', true); return; }
+      if (!window.confirm('Changer le mot de passe de ' + u.email + ' ?')) return;
+      setBusy(true);
+      var r = await db.rpc('platform_set_password', { p_user: u.user_id, p_password: pw.value });
+      setBusy(false);
+      if (r.error) { toast(explain(r.error), true); return; }
+      toast('Mot de passe modifié. Copiez-le puis transmettez-le par un canal privé.');
+    } }, 'Enregistrer');
+    var role = pick(u, ['role', 'job_title']);
+    return h('div', { class: 'urow' },
+      h('b', {}, pick(u, ['full_name', 'name']) || u.email),
+      h('small', {}, u.email + (role ? ' (' + role + ')' : '')),
+      pw,
+      h('div', { class: 'btns' }, gen, h('button', { class: 'btn small', type: 'button', onclick: function () { if (pw.value) copy(pw.value); } }, 'Copier'), save));
+  }
+
+  function managePanel(b) {
+    var days = h('input', { type: 'number', min: '1', max: '90', value: '7', inputmode: 'numeric', 'aria-label': 'Nombre de jours' });
+    var suspended = b.subscription_status === 'suspendu';
+    var usersBox = h('div', { id: 'users-' + b.id });
+    usersBox.append(h('button', { class: 'btn small', type: 'button', onclick: function () { loadUsers(b.id, usersBox); } }, 'Afficher les utilisateurs'));
+    return h('div', { class: 'panel' },
+      h('h4', {}, 'Prolonger l’essai (jours)'),
+      h('div', { class: 'inline' }, days,
+        h('button', { class: 'btn small gold', type: 'button', onclick: function () {
+          var n = parseInt(days.value, 10);
+          if (!(n >= 1 && n <= 90)) { toast('Entrez un nombre de jours entre 1 et 90.', true); return; }
+          act('platform_extend_trial', { p_business: b.id, p_days: n }, 'Essai prolongé de ' + n + ' jours.');
+        } }, 'Prolonger')),
+      h('h4', {}, 'Accès au service'),
+      suspended
+        ? h('button', { class: 'btn small gold', type: 'button', onclick: function () {
+            if (!window.confirm('Réactiver ' + (b.name || 'ce commerce') + ' ?')) return;
+            act('platform_set_suspended', { p_business: b.id, p_suspend: false }, 'Commerce réactivé.');
+          } }, 'Réactiver le commerce')
+        : h('button', { class: 'btn small bad', type: 'button', onclick: function () {
+            if (!window.confirm('Suspendre ' + (b.name || 'ce commerce') + ' ? Les saisies seront bloquées.')) return;
+            act('platform_set_suspended', { p_business: b.id, p_suspend: true }, 'Commerce suspendu.');
+          } }, 'Suspendre le commerce'),
+      h('h4', {}, 'Utilisateurs et mots de passe'),
+      usersBox);
   }
 
   function businessCard(b) {
     var st = String(b.subscription_status || '');
     var until = st === 'essai' ? b.trial_ends_at : (b.paid_until || b.trial_ends_at);
-    return h('article', { class: 'card' },
+    var open = !!state.open[b.id];
+    var card = h('article', { class: 'card' },
       h('div', { class: 'head' },
         h('h3', {}, b.name || 'Sans nom'),
         h('span', { class: 'badge ' + st }, BIZ_STATUS[st] || st || 'Inconnu')),
       h('dl', {},
         detail('Formule', planLabel(b.plan_code)),
         detail(st === 'essai' ? 'Essai jusqu’au' : 'Valable jusqu’au', fmtDay(until)),
-        detail('Utilisateurs', b.users))
-    );
+        detail('Utilisateurs', b.users)),
+      h('button', { class: 'btn small', type: 'button', onclick: function () {
+        state.open[b.id] = !state.open[b.id]; renderTab();
+      } }, open ? 'Fermer' : 'Gérer'));
+    if (open) card.append(managePanel(b));
+    return card;
   }
 
   function renderTab() {
@@ -329,13 +437,9 @@ body.busy button{opacity:.55;pointer-events:none}
       ? 'Confirmer ce paiement pour ' + name + ' ? L’abonnement sera activé tout de suite.'
       : 'Refuser la demande de ' + name + ' ?';
     if (!window.confirm(msg)) return;
-    setBusy(true);
-    var res = await db.rpc(ok ? 'platform_confirm_payment' : 'platform_reject_payment',
-      { p_id: row.id, p_note: note || null });
-    setBusy(false);
-    if (res.error) { toast(explain(res.error), true); return; }
-    toast(ok ? 'Paiement confirmé. Abonnement activé.' : 'Demande refusée.');
-    await refresh();
+    await act(ok ? 'platform_confirm_payment' : 'platform_reject_payment',
+      { p_id: row.id, p_note: note || null },
+      ok ? 'Paiement confirmé. Abonnement activé.' : 'Demande refusée.');
   }
 
   /* ---------- démarrage ---------- */
@@ -345,10 +449,10 @@ body.busy button{opacity:.55;pointer-events:none}
       return;
     }
     if (SUPABASE_KEY.indexOf('COLLEZ') === 0) {
-      renderMessage('Clé publique manquante', 'Ouvrez admin.html et remplacez sb_publishable_C-qSIn1-tMwJD6IGj54LGA_CrEaCwmQ par la clé publique de votre projet Supabase.');
+      renderMessage('Clé publique manquante', 'Ouvrez le fichier config.js et remplacez COLLEZ_ICI_LA_CLE_PUBLIQUE par la clé publique de votre projet Supabase.');
       return;
     }
-    /* Session séparée de l’application : se connecter ici ne déconnecte personne dans GESTION PRO. */
+    /* Session séparée de l’application : se connecter ici ne déconnecte personne dans l’application. */
     db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
       auth: { storageKey: 'gp-admin-auth', persistSession: true, autoRefreshToken: true }
     });
