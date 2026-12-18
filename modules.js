@@ -830,3 +830,46 @@ ALLOW.caissier = ["dash","ventes","caisse","clients"];
       + '<button ' + b + ' onclick="exporterDettes()">Dettes des clients</button></div>';
   };
 })();
+
+/* Ventes : reçu à envoyer sur WhatsApp après chaque vente */
+(function () {
+  var MODES = { especes: "Espèces", mobile_money: "Mobile Money", credit: "À crédit" };
+
+  function prix(p, u) {
+    if (u == p.u) return p.pv;
+    var c = (p.cv || []).find(function (x) { return x.n == u; });
+    return c ? (c.p == null ? Math.round(p.pv * c.f * 100) / 100 : c.p) : p.pv;
+  }
+  function recu() {
+    var d = new Date(), total = 0, lignes = [];
+    S.cart.forEach(function (l) {
+      var p = gp(l.id); if (!p) return;
+      var t = Math.round(l.q * prix(p, l.u) * 100) / 100; total += t;
+      lignes.push("- " + p.n + " : " + l.q + " " + l.u + " = " + f(t));
+    });
+    var cli = S.pm == "credit" ? S.cu[S.cust] : null;
+    var txt = ["*" + ME.b + "*", "Reçu du " + d.toLocaleDateString("fr-FR") + " à " + d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })]
+      .concat(lignes, ["Total : " + f(total), "Paiement : " + (MODES[S.pm] || S.pm) + (cli ? " (" + cli.n + ")" : ""), "Merci de votre visite !"]);
+    return { total: total, texte: txt.join("\n") };
+  }
+
+  var avantV = valV;
+  valV = function () {
+    S.msg = "";
+    S.attente = S.cart.length ? recu() : null;
+    avantV();
+  };
+  window.recuFermer = function () { S.dernier = null; draw(); };
+
+  var avantP = pVentes;
+  pVentes = function () {
+    if (S.attente && /Vente enregistrée/.test(S.msg || "") && !S.cart.length) { S.dernier = S.attente; S.attente = null; }
+    var h = avantP();
+    if (!S.dernier) return h;
+    return '<div class="card" style="margin-bottom:12px;border:1px solid #2fb67c"><h2>Reçu de la dernière vente</h2>'
+      + '<p style="color:var(--muted)">Total : ' + f(S.dernier.total) + '. Envoyez le reçu au client sur WhatsApp.</p>'
+      + '<a class="btn" style="display:block;text-align:center;text-decoration:none;margin-bottom:8px" target="_blank" rel="noopener" href="https://wa.me/?text='
+      + encodeURIComponent(S.dernier.texte) + '">Envoyer le reçu sur WhatsApp</a>'
+      + '<button class="btn" style="width:100%" onclick="recuFermer()">Fermer</button></div>' + h;
+  };
+})();
