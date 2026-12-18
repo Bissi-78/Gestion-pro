@@ -614,3 +614,67 @@ ALLOW.caissier = ["dash","ventes","caisse","clients"];
       + '<p style="color:var(--muted)">Ces produits ont atteint leur seuil d’alerte.</p>' + lignes + reste + '</div>' + h;
   };
 })();
+
+/* Tableau de bord : alertes de stock (liste complète) et liste de courses */
+(function () {
+  var COEF = 2; // niveau visé après réapprovisionnement = 2 fois le seuil d’alerte
+  var avant = dash2;
+
+  function bas() {
+    return S.prods.filter(function (p) { return p.t > 0 && p.q <= p.t; })
+      .sort(function (a, b) { return a.q / a.t - b.q / b.t; });
+  }
+  function colis(p) {
+    var best = null;
+    (p.cv || []).forEach(function (c) { if (c.f > 1 && (!best || c.f > best.f)) best = c; });
+    return best;
+  }
+  function achat(p) {
+    var manque = Math.max(p.t * COEF - p.q, 0), c = colis(p), fac = c ? c.f : 1;
+    var n = Math.ceil(manque / fac - 1e-9);
+    return { n: n, nom: c ? c.n : p.u, cout: n * fac * (p.pa || 0) };
+  }
+  function pluriel(nom, n) { return nom + (n > 1 && !/s$/.test(nom) ? "s" : ""); }
+
+  window.alertesBasculer = function () { S.alertesTout = !S.alertesTout; draw(); };
+  window.coursesBasculer = function () { S.courses = !S.courses; draw(); };
+
+  function courses(liste) {
+    var tot = 0, rows = [], txt = [ME.b + " : liste de courses du " + new Date().toLocaleDateString("fr-FR")];
+    liste.forEach(function (p) {
+      var a = achat(p); if (a.n <= 0) return;
+      var nom = pluriel(a.nom, a.n); tot += a.cout;
+      rows.push('<div class="row"><span><b>' + esc(p.n) + '</b><br><small style="color:var(--muted)">stock ' + nf(p.q) + ', visé ' + nf(p.t * COEF) + '</small></span>'
+        + '<span style="text-align:right"><b>' + a.n + ' ' + esc(nom) + '</b><br><small style="color:var(--muted)">' + (a.cout ? f(a.cout) : "prix d’achat inconnu") + '</small></span></div>');
+      txt.push("- " + p.n + " : " + a.n + " " + nom + (a.cout ? " (" + f(a.cout) + ")" : ""));
+    });
+    if (!rows.length) return '<div class="card" style="margin-bottom:12px"><h2>Liste de courses</h2><p style="color:var(--muted)">Rien à acheter.</p></div>';
+    txt.push("Total estimé : " + f(tot));
+    return '<div class="card" style="margin-bottom:12px"><h2>Liste de courses</h2>'
+      + '<p style="color:var(--muted)">Quantités pour revenir à 2 fois le seuil d’alerte, arrondies au casier. Prix d’achat indicatifs.</p>'
+      + rows.join("") + '<div class="row"><b>Total estimé</b><b>' + f(tot) + '</b></div>'
+      + '<a class="btn" style="display:block;text-align:center;text-decoration:none;margin-top:12px" target="_blank" rel="noopener" href="https://wa.me/?text='
+      + encodeURIComponent(txt.join("\n")) + '">Envoyer la liste sur WhatsApp</a></div>';
+  }
+
+  dash2 = function () {
+    var h = avant();
+    /* retire la première version de l’alerte (limitée à 8 produits), remplacée ci-dessous */
+    h = h.replace(/^<div class="card"[^>]*><h2>Stock à réapprovisionner<\/h2><p[^>]*>[^<]*<\/p>(?:<div class="row">.*?<\/div>)*(?:<p[^>]*>[^<]*<\/p>)?<\/div>/, "");
+    var b = bas();
+    if (!b.length) return h;
+    var gestion = ME.r != "caissier";
+    var liste = S.alertesTout ? b : b.slice(0, 8);
+    var lignes = liste.map(function (p) {
+      return '<div class="row"><span>' + esc(p.n) + '</span><b>' + nf(p.q) + ' ' + esc(p.u) + '</b></div>';
+    }).join("");
+    var boutons = '<div style="display:flex;gap:8px;margin-top:12px">'
+      + (b.length > 8 ? '<button class="btn" style="flex:1" onclick="alertesBasculer()">' + (S.alertesTout ? "Réduire" : "Voir tout (" + b.length + ")") + '</button>' : "")
+      + (gestion ? '<button class="btn" style="flex:1" onclick="coursesBasculer()">' + (S.courses ? "Masquer la liste" : "Liste de courses") + '</button>' : "")
+      + '</div>';
+    var carte = '<div class="card" style="margin-bottom:12px;border:1px solid #e0584a"><h2>Stock à réapprovisionner</h2>'
+      + '<p style="color:var(--muted)">' + b.length + ' produit(s) ont atteint leur seuil d’alerte.</p>' + lignes
+      + (b.length > 8 || gestion ? boutons : "") + '</div>';
+    return carte + (gestion && S.courses ? courses(b) : "") + h;
+  };
+})();
