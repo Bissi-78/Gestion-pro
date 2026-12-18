@@ -597,3 +597,20 @@ ALLOW.caissier = ["dash","ventes","caisse","clients"];
       + '<a class="btn" style="display:block;text-align:center;text-decoration:none" href="/demarrer.html">Ouvrir l’assistant de démarrage</a></div>' + h;
   };
 })();
+
+/* Tableau de bord : alerte de stock bas */
+(function () {
+  var avant = dash2;
+  dash2 = function () {
+    var h = avant();
+    var bas = S.prods.filter(function (p) { return p.t > 0 && p.q <= p.t; })
+      .sort(function (a, b) { return a.q / a.t - b.q / b.t; });
+    if (!bas.length) return h;
+    var lignes = bas.slice(0, 8).map(function (p) {
+      return '<div class="row"><span>' + esc(p.n) + '</span><b>' + nf(p.q) + ' ' + esc(p.u) + '</b></div>';
+    }).join("");
+    var reste = bas.length > 8 ? '<p style="color:var(--muted)">et ' + (bas.length - 8) + ' autre(s) produit(s).</p>' : '';
+    return '<div class="card" style="margin-bottom:12px;border:1px solid #e0584a"><h2>Stock à réapprovisionner</h2>'
+      + '<p style="color:var(--muted)">Ces produits ont atteint leur seuil d’alerte.</p>' + lignes + reste + '</div>' + h;
+  };
+})();
