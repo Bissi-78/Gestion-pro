@@ -678,3 +678,155 @@ ALLOW.caissier = ["dash","ventes","caisse","clients"];
     return carte + (gestion && S.courses ? courses(b) : "") + h;
   };
 })();
+/* Rapports : export CSV (ventes, rapport, stock, dettes clients) */
+(function () {
+  var enCours = false;
+  var PERIODES = { j: "le jour", s: "les 7 derniers jours", m: "les 30 derniers jours" };
+  var METH = { especes: "Espèces", mobile_money: "Mobile Money", carte: "Carte", virement: "Virement" };
+
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function jour(d) { return pad(d.getDate()) + "/" + pad(d.getMonth() + 1) + "/" + d.getFullYear(); }
+  function iso(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function heure(d) { return pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+  function nombre(v) { return String(Math.round((+v || 0) * 100) / 100).replace(".", ","); }
+  function cell(v) {
+    if (typeof v === "number") return nombre(v);
+    var s = v === null || v === undefined ? "" : String(v);
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return /[;"\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  function slug() { return (ME.b || "commerce").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "_"); }
+  function periode() {
+    var k = S.rp || "j", from = new Date(); from.setHours(0, 0, 0, 0);
+    var to = new Date(from); to.setDate(to.getDate() + 1);
+    from.setDate(from.getDate() - { j: 0, s: 6, m: 29 }[k]);
+    var fin = new Date(to); fin.setDate(fin.getDate() - 1);
+    return { k: k, from: from, to: to, debut: iso(from), fin: iso(fin), dj: jour(from), fj: jour(fin) };
+  }
+  function nomFichier(type, p) { return slug() + "_" + type + "_" + p.debut + (p.debut == p.fin ? "" : "_" + p.fin) + ".csv"; }
+
+  async function pages(make) {
+    var out = [], i = 0, pas = 1000;
+    for (;;) {
+      var r = await make(i, i + pas - 1);
+      if (r.error) throw r.error;
+      out = out.concat(r.data);
+      if (r.data.length < pas) return out;
+      i += pas;
+    }
+  }
+  async function parLots(ids, taille, make) {
+    var out = [];
+    for (var i = 0; i < ids.length; i += taille) {
+      var r = await make(ids.slice(i, i + taille));
+      if (r.error) throw r.error;
+      out = out.concat(r.data);
+    }
+    return out;
+  }
+
+  async function csvVentes() {
+    var p = periode();
+    var ventes = await pages(function (a, b) {
+      return SB.from("sales").select("*").gte("created_at", p.from.toISOString()).lt("created_at", p.to.toISOString())
+        .order("created_at").range(a, b);
+    });
+    var ids = ventes.map(function (v) { return v.id; });
+    var items = await parLots(ids, 50, function (lot) {
+      return SB.from("sale_items").select("sale_id,product_id,quantity,unit_price,unit_cost").in("sale_id", lot);
+    });
+    var pays = await parLots(ids, 50, function (lot) {
+      return SB.from("payments").select("sale_id,method").in("sale_id", lot);
+    });
+    var prod = {}, cli = {}, parVente = {}, parPaiement = {};
+    S.prods.forEach(function (x) { prod[x.uid] = x; });
+    S.cu.forEach(function (x) { cli[x.id] = x.n; });
+    items.forEach(function (x) { (parVente[x.sale_id] = parVente[x.sale_id] || []).push(x); });
+    pays.forEach(function (x) { (parPaiement[x.sale_id] = parPaiement[x.sale_id] || []).push(x.method); });
+    var rows = [["Date", "Heure", "Réf. vente", "Client", "Mode de paiement", "Statut", "Motif d’annulation", "Produit", "Unité",
+      "Quantité", "Prix unitaire", "Total ligne", "Coût unitaire", "Marge ligne", "Total vente", "Dont crédit"]];
+    ventes.forEach(function (v) {
+      var d = new Date(v.created_at), modes = [];
+      (parPaiement[v.id] || []).forEach(function (m) { var l = METH[m] || m; if (modes.indexOf(l) < 0) modes.push(l); });
+      if (+v.credit_amount > 0) modes.push("Crédit");
+      var base = [jour(d), heure(d), String(v.id).slice(0, 8), cli[v.customer_id] || "", modes.join(" + "),
+        v.status == "validee" ? "validée" : "annulée", v.cancel_reason || ""];
+      var fin = [+v.total_amount, +v.credit_amount];
+      var lignes = parVente[v.id] || [];
+      if (!lignes.length) rows.push(base.concat(["", "", "", "", "", "", ""], fin));
+      lignes.forEach(function (l) {
+        var pr = prod[l.product_id], q = +l.quantity, pu = +l.unit_price, cu = +l.unit_cost;
+        rows.push(base.concat([pr ? pr.n : "Produit archivé", pr ? pr.u : "", q, pu, Math.round(q * pu * 100) / 100,
+          cu, Math.round(q * (pu - cu) * 100) / 100], fin));
+      });
+    });
+    return { nom: nomFichier("ventes", p), lignes: rows };
+  }
+
+  async function csvRapport() {
+    var p = periode();
+    var r = await SB.rpc("financial_report", { p_from: p.from.toISOString(), p_to: p.to.toISOString() });
+    if (r.error) throw r.error;
+    var d = r.data, rows = [["Rapport", ME.b], ["Période", "du " + p.dj + " au " + p.fj], [], ["Indicateur", "Valeur (FCFA)"],
+      ["Chiffre d’affaires", +d.chiffre_affaires], ["Encaissé sur ventes", +d.encaisse], ["Vendu à crédit", +d.vendu_a_credit],
+      ["Marge brute", +d.marge_brute], ["Achats de marchandises", +d.achats || 0], ["Dépenses", +d.depenses], ["Résultat", +d.resultat],
+      ["Trésorerie totale", +d.tresorerie], ["Créances clients", +d.creances_clients], ["Valeur du stock (prix d’achat)", +d.valeur_stock],
+      ["Règlements de créances", +d.reglements_creances], ["Remboursements clients", +d.remboursements],
+      ["Ventes annulées (nombre)", +d.ventes_annulees], ["Ventes annulées (montant)", +d.montant_annule],
+      [], ["Quantités vendues"], ["Produit", "Quantité", "Unité"]];
+    (d.top_produits || []).forEach(function (t) { rows.push([t.name, +t.quantite, t.unit]); });
+    return { nom: nomFichier("rapport", p), lignes: rows };
+  }
+
+  function csvStock() {
+    var rows = [["Produit", "Catégorie", "Fournisseur", "Unité", "Stock", "Seuil d’alerte", "Prix d’achat", "Prix de vente",
+      "Valeur d’achat du stock", "Valeur de vente du stock", "À réapprovisionner"]], va = 0, vv = 0;
+    S.prods.slice().sort(function (a, b) { return a.n.localeCompare(b.n, "fr"); }).forEach(function (x) {
+      va += x.q * x.pa; vv += x.q * x.pv;
+      rows.push([x.n, x.c, x.s, x.u, x.q, x.t, x.pa, x.pv, x.q * x.pa, x.q * x.pv, x.t > 0 && x.q <= x.t ? "Oui" : "Non"]);
+    });
+    rows.push(["Total", "", "", "", "", "", "", "", va, vv, ""]);
+    return { nom: slug() + "_stock_" + iso(new Date()) + ".csv", lignes: rows };
+  }
+
+  function csvDettes() {
+    var rows = [["Client", "Plafond de crédit", "Reste dû"]], tot = 0;
+    S.cu.slice().sort(function (a, b) { return b.bal - a.bal; }).forEach(function (c) { tot += c.bal; rows.push([c.n, c.lim, c.bal]); });
+    rows.push(["Total", "", tot]);
+    return { nom: slug() + "_dettes_clients_" + iso(new Date()) + ".csv", lignes: rows };
+  }
+
+  function telecharger(nom, lignes) {
+    var csv = "\uFEFF" + lignes.map(function (l) { return l.map(cell).join(";"); }).join("\r\n");
+    var url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })), a = document.createElement("a");
+    a.href = url; a.download = nom; document.body.appendChild(a); a.click();
+    setTimeout(function () { document.body.removeChild(a); URL.revokeObjectURL(url); }, 1500);
+  }
+  async function lancer(fabrique) {
+    if (enCours) return;
+    enCours = true;
+    try {
+      var f = await fabrique();
+      telecharger(f.nom, f.lignes);
+      S.msg = "✅ Fichier « " + f.nom + " » préparé : " + (f.lignes.length - 1) + " ligne(s).";
+    } catch (e) { alert(fr(e)); }
+    enCours = false;
+    draw();
+  }
+  window.exporterVentes = function () { lancer(csvVentes); };
+  window.exporterRapport = function () { lancer(csvRapport); };
+  window.exporterStock = function () { lancer(async function () { return csvStock(); }); };
+  window.exporterDettes = function () { lancer(async function () { return csvDettes(); }); };
+
+  var avant = pRap3;
+  pRap3 = function () {
+    var h = avant();
+    var b = 'class="btn" style="margin-bottom:8px"';
+    return h + '<div class="card" style="margin-top:12px"><h2>Exporter en CSV</h2>'
+      + '<p style="color:var(--muted)">Fichiers pour Excel ou Google Sheets. Ventes et rapport couvrent ' + PERIODES[S.rp || "j"] + ' (voir les onglets ci-dessus).</p>'
+      + '<button ' + b + ' onclick="exporterVentes()">Ventes, détail par produit</button>'
+      + '<button ' + b + ' onclick="exporterRapport()">Rapport de la période</button>'
+      + '<button ' + b + ' onclick="exporterStock()">État du stock</button>'
+      + '<button ' + b + ' onclick="exporterDettes()">Dettes des clients</button></div>';
+  };
+})();
