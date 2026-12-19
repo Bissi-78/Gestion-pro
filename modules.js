@@ -44,11 +44,11 @@
           })
         };
       });
-      await loadStock();
-      await loadSales();
-      await loadCash();
-      await loadClients();
-      await loadTeam();
+            await Promise.all([
+        loadStock(),
+        loadSales().then(function () { return Promise.all([loadCash(), loadClients()]); }),
+        loadTeam()
+      ]);
       REP = {};
       draw();
     } catch (e) { fail(e); }
