@@ -873,3 +873,50 @@ ALLOW.caissier = ["dash","ventes","caisse","clients"];
       + '<button class="btn" style="width:100%" onclick="recuFermer()">Fermer</button></div>' + h;
   };
 })();
+
+/* Gestio237 : nom du produit, lien « Démarrer » dans le menu, confort sur ordinateur */
+(function () {
+  document.title = "Gestio237";
+  var lg = document.querySelector("#login .logo");
+  if (lg) lg.innerHTML = 'Gestio<b>237</b>';
+
+  /* menu latéral : nom du produit et lien vers l’assistant de démarrage */
+  var avantBuild = build;
+  build = function () {
+    avantBuild();
+    var side = $("side"), logo = side.querySelector(".logo");
+    if (logo) logo.innerHTML = 'Gestio<b style="color:var(--gold)">237</b>';
+    if (ME.r != "caissier") {
+      var sortie = side.querySelector('.nav[onclick="out()"]');
+      if (sortie) sortie.insertAdjacentHTML("beforebegin", '<a class="nav" href="demarrer.html" style="text-decoration:none"><span class="i">🚀</span>Démarrer</a>');
+    }
+  };
+
+  /* bandeau « Démarrer » : nouveau nom */
+  var avantDash = dash2;
+  dash2 = function () { return avantDash().replace("Démarrer avec GESTION PRO", "Démarrer avec Gestio237"); };
+
+  /* paramètres : explication d’installation à la place du texte provisoire */
+  var avantPar = pPar;
+  pPar = function () {
+    return avantPar()
+      .replace("Application mobile (PWA)", "Installer l’application")
+      .replace("L’installation sur l’écran d’accueil sera activée à l’étape de mise en ligne.",
+        "Android (Chrome) : menu du navigateur, puis « Installer l’application ». iPhone (Safari) : Partager, puis « Sur l’écran d’accueil ».");
+  };
+
+  /* ordinateur : formulaires moins étirés, contours de focus, touche Entrée pour se connecter */
+  var st = document.createElement("style");
+  st.textContent = "@media (min-width:901px){"
+    + ".card>label,.card>input,.card>select{max-width:560px}"
+    + ".card>input,.card>select{display:block}"
+    + ".card>.btn{max-width:360px}"
+    + ".wrap{max-width:1320px}"
+    + "button:focus-visible,input:focus-visible,select:focus-visible,a.nav:focus-visible{outline:3px solid var(--gold);outline-offset:2px}"
+    + "}";
+  document.head.appendChild(st);
+  var zone = $("login");
+  if (zone) zone.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); submitAuth(); }
+  });
+})();
