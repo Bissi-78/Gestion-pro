@@ -1037,4 +1037,16 @@ ALLOW.caissier = ["dash","ventes","caisse","clients"];
   if (!navigator.onLine) { var c0 = peutEntrer(); if (c0) entrerHorsLigne(c0); else bouton.style.display = "none"; }
 })();
 
-  
+  /* Pluriel des unités à partir de 2 */
+(function () {
+  var avant = draw;
+  draw = function () {
+    avant();
+    var w = document.createTreeWalker($("main"), NodeFilter.SHOW_TEXT), t;
+    while ((t = w.nextNode())) {
+      var v = t.nodeValue.replace(/(\d+(?:\s\d{3})*(?:,\d+)?) (bouteille|casier|carton|paquet|verre|sachet|unité)(?![a-zà-ÿ])/g,
+        function (m, n) { return parseFloat(n.replace(/\s/g, "").replace(",", ".")) >= 2 ? m + "s" : m; });
+      if (v != t.nodeValue) t.nodeValue = v;
+    }
+  };
+})();
