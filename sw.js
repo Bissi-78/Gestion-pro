@@ -2,7 +2,7 @@
    - Fichiers de l’application : réseau d’abord (avec délai de 4 s), puis copie en mémoire.
    - Bibliothèque Supabase (CDN) : gardée en mémoire pour que l’application s’ouvre sans réseau.
    - Les appels à Supabase ne sont jamais interceptés. */
-const C = "gestio237-v3";
+const C = "gestio237-v4";
 const CDN = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js";
 const A = ["./", "index.html", "modules.js", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 
