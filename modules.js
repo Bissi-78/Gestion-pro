@@ -958,6 +958,10 @@ ALLOW.caissier = ["dash","ventes","caisse","clients"];
   if ($("sb")) $("sb").insertAdjacentElement("afterend", bandeau);
   function bandeauMaj() {
     var c = lire(), hors = S.off || !navigator.onLine;
+    document.querySelectorAll("div,p").forEach(function (el) {
+  if (el !== bandeau && !el.children.length && /^📡 Hors connexion/.test(el.textContent.trim()))
+    el.style.display = hors ? "none" : "";
+});
     bandeau.classList.toggle("hide", !hors);
     bandeau.textContent = S.off
       ? "📡 Hors connexion : données du " + (c ? date(c.t) : "dernier affichage") + ". Reconnexion automatique au retour du réseau."
