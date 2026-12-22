@@ -666,7 +666,7 @@ ALLOW.caissier = ["dash","ventes","caisse","clients"];
     var gestion = ME.r != "caissier";
     var liste = S.alertesTout ? b : b.slice(0, 8);
     var lignes = liste.map(function (p) {
-      return '<div class="row"><span>' + esc(p.n) + '</span><b>' + nf(p.q) + ' ' + esc(p.u) + '</b></div>';
+      return '<div class="row"><span>' + esc(pluriel(p.u, p.q)) + '</span><b>' + nf(p.q) + ' ' + esc(p.u) + '</b></div>';
     }).join("");
     var boutons = '<div style="display:flex;gap:8px;margin-top:12px">'
       + (b.length > 8 ? '<button class="btn" style="flex:1" onclick="alertesBasculer()">' + (S.alertesTout ? "Réduire" : "Voir tout (" + b.length + ")") + '</button>' : "")
