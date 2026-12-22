@@ -566,7 +566,7 @@ ALLOW.caissier = ["dash","ventes","caisse","clients"];
   };
   var ancien = saveM;
   saveM = async function () {
-    var box = $("m_cash");ÿ
+    var box = $("m_cash");
     if (!box || !box.checked) return ancien();
     if (enCours) return;
     var p = gp($("m_p").value), q = parseFloat($("m_q").value), total = +$("m_total").value, u = $("m_u").value;
