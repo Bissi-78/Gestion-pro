@@ -920,3 +920,115 @@ ALLOW.caissier = ["dash","ventes","caisse","clients"];
     if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); submitAuth(); }
   });
 })();
+/* Hors connexion, étape 1 : l’application s’ouvre sans réseau (consultation) */
+(function () {
+  var CLE = "gestio237_hors_ligne";
+  var PAGES = ["produits", "cats", "stocks", "ventes"];
+  var invite = null;
+
+  function lire() { try { return JSON.parse(localStorage.getItem(CLE) || "null"); } catch (e) { return null; } }
+  function sessionLocale() {
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i);
+      if (/^sb-.+-auth-token$/.test(k)) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) {} }
+    }
+    return null;
+  }
+  function uidLocal() { var s = sessionLocale(); return s && s.user ? s.user.id : null; }
+  function date(t) { return new Date(t).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); }
+
+  /* sauvegarde d’un instantané des données, à chaque affichage réussi en ligne */
+  var minuteur = null;
+  function sauver() {
+    var main = $("main");
+    if (S.off || !navigator.onLine || !ME.r || !main || main.classList.contains("hide")) return;
+    var uid = uidLocal(); if (!uid) return;
+    try {
+      localStorage.setItem(CLE, JSON.stringify({ t: Date.now(), uid: uid, ME: ME, sub: S.sub, prods: S.prods, cats: S.cats, sup: S.sup,
+        cu: S.cu, sl: S.sl, mv: S.mv, set: S.set, inv: S.inv, invId: S.invId }));
+    } catch (e) {}
+  }
+  var avantDraw = draw;
+  draw = function () { avantDraw(); clearTimeout(minuteur); minuteur = setTimeout(sauver, 1500); };
+
+  /* bandeau d’état */
+  var bandeau = document.createElement("div");
+  bandeau.id = "hl"; bandeau.className = "demo hide";
+  bandeau.style.cssText = "background:#FFE9C7;color:#7A4B00;border-color:#E8C27A";
+  if ($("sb")) $("sb").insertAdjacentElement("afterend", bandeau);
+  function bandeauMaj() {
+    var c = lire(), hors = S.off || !navigator.onLine;
+    bandeau.classList.toggle("hide", !hors);
+    bandeau.textContent = S.off
+      ? "📡 Hors connexion : données du " + (c ? date(c.t) : "dernier affichage") + ". Reconnexion automatique au retour du réseau."
+      : "📡 Hors connexion : les opérations nécessitent le réseau.";
+  }
+
+  /* entrée sans réseau, à partir du dernier instantané */
+  function entrerHorsLigne(c) {
+    S.off = true;
+    ME = c.ME; S.sub = c.sub; S.prods = c.prods || []; S.cats = c.cats || []; S.sup = c.sup || []; S.cu = c.cu || [];
+    S.sl = c.sl || []; S.mv = c.mv || []; S.set = c.set || S.set; S.inv = c.inv || null; S.invId = c.invId || null; S.cart = []; S.msg = "";
+    $("u_n").textContent = ME.n; $("u_r").textContent = ROLES[ME.r] || ME.r;
+    $("u_i").textContent = ME.n.split(" ").map(function (x) { return x[0] || ""; }).join("").slice(0, 2).toUpperCase();
+    subBanner(); showApp(); bandeauMaj();
+  }
+  function peutEntrer() { var c = lire(); return c && c.uid && c.uid === uidLocal() ? c : null; }
+
+  async function reconnecter() {
+    var r = await SB.auth.getSession();
+    if (!r.data.session) { out(); aerr("Reconnexion impossible : connectez-vous de nouveau."); return; }
+    S.off = false; await enter(); bandeauMaj();
+  }
+  window.addEventListener("offline", bandeauMaj);
+  window.addEventListener("online", function () { if (S.off) reconnecter(); else bandeauMaj(); });
+
+  /* affichage des pages en mode sans réseau */
+  var avantRender = render;
+  render = function (k) {
+    if (!S.off) return avantRender(k);
+    var note = '<div class="card" style="margin-bottom:12px"><b>Hors connexion.</b> La validation des ventes sans réseau arrive à l’étape suivante.</div>';
+    if (k == "ventes") return note + avantRender(k);
+    if (PAGES.indexOf(k) >= 0) return avantRender(k);
+    if (k == "dash") {
+      var bas = S.prods.filter(function (p) { return p.t > 0 && p.q <= p.t; });
+      var tot = S.sl.filter(function (s) { return s.st == "validée"; }).reduce(function (t, s) { return t + s.t; }, 0), c = lire();
+      return '<div class="card" style="border:1px solid #c9a227"><h2>Hors connexion</h2><p style="color:var(--muted)">Dernières données : ' + (c ? date(c.t) : "—") + '.</p>'
+        + '<div class="row"><span>Ventes de la journée (à cette heure-là)</span><b>' + f(tot) + '</b></div>'
+        + '<div class="row"><span>Produits à réapprovisionner</span><b>' + bas.length + '</b></div>'
+        + '<p style="color:var(--muted);margin:12px 0 0">Ouvrez Produits, Stocks ou Ventes. Les autres pages nécessitent le réseau.</p></div>';
+    }
+    return '<div class="card soon"><div class="big">📡</div><h2>Hors connexion</h2><p style="color:var(--muted)">Cette page nécessite le réseau.</p></div>';
+  };
+
+  /* pas de validation de vente sans réseau pour l’instant */
+  var avantV = valV;
+  valV = function () {
+    if (S.off || !navigator.onLine) { alert("Hors connexion : l’enregistrement des ventes sans réseau arrive à l’étape suivante."); return; }
+    avantV();
+  };
+
+  /* déconnexion : on efface l’instantané */
+  var avantOut = out;
+  out = function () { try { localStorage.removeItem(CLE); } catch (e) {} return avantOut(); };
+
+  /* écran de connexion : bouton « Continuer hors connexion » */
+  var bouton = document.createElement("button");
+  bouton.className = "btn"; bouton.style.cssText = "background:var(--line);color:var(--text);display:none";
+  bouton.textContent = "Continuer hors connexion";
+  bouton.onclick = function () { var c = peutEntrer(); if (c) entrerHorsLigne(c); };
+  if ($("go")) $("go").insertAdjacentElement("afterend", bouton);
+  var avantAerr = aerr;
+  aerr = function (t) { avantAerr(t); if (/Connexion impossible/.test(t || "") && peutEntrer()) bouton.style.display = "block"; };
+
+  /* installation : bouton dans les Paramètres quand le navigateur le permet */
+  window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); invite = e; });
+  window.installer = function () { if (invite) { invite.prompt(); invite = null; draw(); } };
+  var avantPar = pPar;
+  pPar = function () {
+    return (invite ? '<div class="card" style="margin-bottom:12px"><h2>Installer sur cet appareil</h2><button class="btn" onclick="installer()">Installer l’application</button></div>' : "") + avantPar();
+  };
+
+  /* au chargement : sans réseau, on ouvre l’application avec le dernier instantané */
+  if (!navigator.onLine) { var c0 = peutEntrer(); if (c0) entrerHorsLigne(c0); else bouton.style.display = "none"; }
+})();
